@@ -1,5 +1,19 @@
 import { useState } from 'react';
-import { Mail, Phone, MapPin, Facebook, Instagram, Twitter, Linkedin } from 'lucide-react';
+import { Mail, Phone, MapPin } from 'lucide-react';
+
+// Brand icons (lucide-react 1.x removed brand glyphs)
+const FacebookIcon = () => (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 21v-7h2.4l.4-3h-2.8V9.1c0-.9.3-1.5 1.6-1.5h1.3V4.9c-.3 0-1.1-.1-2-.1-2 0-3.4 1.2-3.4 3.5V11H8.5v3H11v7h2.5z"/></svg>
+);
+const InstagramIcon = () => (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="0.6" fill="currentColor"/></svg>
+);
+const TwitterIcon = () => (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.7 3H21l-7.3 8.3L22.2 21h-6.7l-5.2-6.3L4.4 21H1l7.8-8.9L1.8 3h6.9l4.7 5.7L17.7 3zm-1.2 16h1.9L7.1 4.9H5.1L16.5 19z"/></svg>
+);
+const LinkedinIcon = () => (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM3 9h4v12H3zM9 9h3.8v1.7h.1c.5-1 1.8-2 3.7-2 4 0 4.7 2.6 4.7 6V21h-4v-5.5c0-1.3 0-3-1.9-3s-2.2 1.4-2.2 2.9V21H9z"/></svg>
+);
 import { Link } from 'react-router-dom';
 import { subscribeNewsletter } from '../../services/inquiries';
 
@@ -37,19 +51,19 @@ const Footer = () => {
                         <div className="flex gap-3">
                             <a href="https://www.facebook.com/share/1CvQ3Lg7W8/?mibextid=wwXIfr" target="_blank" rel="noopener noreferrer"
                                 className="w-9 h-9 rounded-full bg-white/10 hover:bg-brand-skyblue flex items-center justify-center transition-colors">
-                                <Facebook size={18} />
+                                <FacebookIcon />
                             </a>
                             <a href="https://www.instagram.com/dreamvoyagerg?igsh=OXZlNW9xcHd3OGJ4&utm_source=qr" target="_blank" rel="noopener noreferrer"
                                 className="w-9 h-9 rounded-full bg-white/10 hover:bg-brand-orange flex items-center justify-center transition-colors">
-                                <Instagram size={18} />
+                                <InstagramIcon />
                             </a>
                             <a href="https://twitter.com/dreamvoyager" target="_blank" rel="noopener noreferrer"
                                 className="w-9 h-9 rounded-full bg-white/10 hover:bg-brand-skyblue flex items-center justify-center transition-colors">
-                                <Twitter size={18} />
+                                <TwitterIcon />
                             </a>
                             <a href="https://linkedin.com/company/dreamvoyager" target="_blank" rel="noopener noreferrer"
                                 className="w-9 h-9 rounded-full bg-white/10 hover:bg-brand-skyblue flex items-center justify-center transition-colors">
-                                <Linkedin size={18} />
+                                <LinkedinIcon />
                             </a>
                         </div>
                     </div>

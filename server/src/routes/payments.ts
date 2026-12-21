@@ -153,7 +153,7 @@ router.post('/initialize', requireAuth, async (req: Request, res: Response) => {
  */
 router.get('/verify/:reference', requireAuth, async (req: Request, res: Response) => {
     try {
-        const { reference } = req.params;
+        const reference = String(req.params.reference);
 
         // The payment must exist and belong to the caller.
         const { data: payment, error: lookupError } = await supabase
