@@ -39,7 +39,7 @@ const AdminLogin = () => {
                 avatar_url: user.profile?.avatar_url || user.avatar_url
             };
 
-            login(session.access_token, userWithRole);
+            login(session.access_token, userWithRole, session.refresh_token);
             navigate('/admin');
         } catch (err: any) {
             console.error('Admin login error:', err);

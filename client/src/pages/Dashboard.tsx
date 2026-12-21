@@ -6,65 +6,46 @@ import api from '../services/api';
 const Dashboard = () => {
     const { user } = useAuth();
     const [activeTab, setActiveTab] = useState('bookings');
+    const [bookings, setBookings] = useState<any[]>([]);
+    const [payments, setPayments] = useState<any[]>([]);
     const [deliveries, setDeliveries] = useState<any[]>([]);
-    const [loadingDeliveries, setLoadingDeliveries] = useState(false);
+    const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState('');
 
-    // Mock Bookings Data (replace with API call later)
-    const bookings = [
-        {
-            id: 'DV-839201',
-            package: 'Dubai Luxury Experience',
-            date: '2024-12-25',
-            status: 'confirmed',
-            amount: '₦2,500,000',
-            image: 'https://images.unsplash.com/photo-1582672060674-bc2bd808a8b5?auto=format&fit=crop&q=80&w=200'
-        },
-        {
-            id: 'DV-992834',
-            package: 'Paris Romantic Getaway',
-            date: '2025-02-14',
-            status: 'pending',
-            amount: '₦3,800,000',
-            image: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&q=80&w=200'
-        }
-    ];
-
-    // Fetch deliveries when tab changes
     useEffect(() => {
-        if (activeTab === 'deliveries') {
-            fetchDeliveries();
-        }
-    }, [activeTab]);
+        let cancelled = false;
+        (async () => {
+            setLoading(true);
+            setLoadError('');
+            try {
+                const [bookingsRes, paymentsRes, deliveriesRes] = await Promise.allSettled([
+                    api.get('/bookings'),
+                    api.get('/payments/user'),
+                    api.get('/deliveries/my-deliveries')
+                ]);
+                if (cancelled) return;
+                if (bookingsRes.status === 'fulfilled') setBookings(bookingsRes.value.data || []);
+                if (paymentsRes.status === 'fulfilled') setPayments(paymentsRes.value.data.payments || []);
+                if (deliveriesRes.status === 'fulfilled') setDeliveries(deliveriesRes.value.data || []);
+                if ([bookingsRes, paymentsRes, deliveriesRes].every(r => r.status === 'rejected')) {
+                    setLoadError('We could not load your account data. Please refresh, or contact support if this persists.');
+                }
+            } finally {
+                if (!cancelled) setLoading(false);
+            }
+        })();
+        return () => { cancelled = true; };
+    }, []);
 
-    const fetchDeliveries = async () => {
-        setLoadingDeliveries(true);
+    const handleDownload = async (id: string) => {
         try {
-            // In a real scenario, we'd uncomment this line:
-            // const response = await api.get('/deliveries/my-deliveries');
-            // setDeliveries(response.data);
-
-            // For demo/mock purposes, verify UI with mock data if API is empty or failing
-            const response = await api.get('/deliveries/my-deliveries');
-            setDeliveries(response.data);
-        } catch (error) {
-            console.error('Failed to fetch deliveries', error);
-            // Fallback for demo if backend is not yet populated
-            setDeliveries([
-                { id: '1', title: 'E-Ticket: Dubai Flight', type: 'ticket', status: 'available', created_at: '2024-12-10' },
-                { id: '2', title: 'Itinerary - Day 1', type: 'itinerary', status: 'available', created_at: '2024-12-12' }
-            ]);
-        } finally {
-            setLoadingDeliveries(false);
-        }
-    };
-
-    const handleDownload = async (_id: string, title: string) => {
-        try {
-            // const res = await api.get(`/deliveries/download/${id}`);
-            // window.open(res.data.downloadUrl, '_blank');
-            alert(`Downloading ${title}...`); // Placeholder
+            const res = await api.get(`/deliveries/download/${id}`);
+            if (res.data.downloadUrl) {
+                window.open(res.data.downloadUrl, '_blank', 'noopener,noreferrer');
+            }
         } catch (error) {
             console.error('Download failed', error);
+            alert('Download failed. Please try again or contact support.');
         }
     };
 
@@ -109,33 +90,47 @@ const Dashboard = () => {
                 <div className="flex-1">
                     <h1 className="text-2xl font-bold mb-6 capitalize">{activeTab.replace('-', ' ')}</h1>
 
-                    {activeTab === 'bookings' && (
+                    {loadError && (
+                        <div className="bg-red-50 border border-red-200 text-red-700 rounded-2xl p-4 mb-4 text-sm">{loadError}</div>
+                    )}
+                    {loading && (
+                        <div className="bg-white rounded-2xl p-8 text-center border border-slate-100 text-slate-500">Loading your account...</div>
+                    )}
+
+                    {!loading && activeTab === 'bookings' && (
                         <div className="space-y-4">
+                            {bookings.length === 0 && (
+                                <div className="bg-white rounded-2xl p-8 text-center border border-slate-100">
+                                    <Package size={48} className="mx-auto text-slate-300 mb-4" />
+                                    <h3 className="font-bold text-slate-700">No bookings yet</h3>
+                                    <p className="text-slate-500 text-sm mt-2">When you book a trip, it will appear here.</p>
+                                </div>
+                            )}
                             {bookings.map((booking) => (
                                 <div key={booking.id} className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 flex flex-col md:flex-row gap-4 hover:shadow-md transition-shadow">
-                                    <img src={booking.image} alt={booking.package} className="w-full md:w-32 h-32 object-cover rounded-xl" />
+                                    {booking.packages?.image_url && <img src={booking.packages.image_url} alt={booking.packages?.title || 'Booking'} className="w-full md:w-32 h-32 object-cover rounded-xl" />}
                                     <div className="flex-1">
                                         <div className="flex justify-between items-start mb-2">
-                                            <h3 className="font-bold text-lg">{booking.package}</h3>
-                                            <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase ${booking.status === 'confirmed' ? 'bg-green-100 text-green-600' : 'bg-yellow-100 text-yellow-600'
+                                            <h3 className="font-bold text-lg">{booking.packages?.title || `${booking.booking_type || 'Trip'} booking`} <span className="text-sm font-normal text-slate-400">{booking.booking_reference}</span></h3>
+                                            <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase ${['CONFIRMED', 'PAID', 'COMPLETED'].includes(booking.status) ? 'bg-green-100 text-green-600' : booking.status === 'CANCELLED' ? 'bg-red-100 text-red-600' : 'bg-yellow-100 text-yellow-600'
                                                 }`}>
                                                 {booking.status}
                                             </span>
                                         </div>
                                         <div className="flex items-center gap-4 text-sm text-slate-500 mb-4">
-                                            <span className="flex items-center gap-1"><Calendar size={14} /> {booking.date}</span>
-                                            <span className="flex items-center gap-1"><CreditCard size={14} /> {booking.amount}</span>
+                                            <span className="flex items-center gap-1"><Calendar size={14} /> {booking.travel_date ? new Date(booking.travel_date).toLocaleDateString() : 'Date TBC'}</span>
+                                            <span className="flex items-center gap-1"><CreditCard size={14} /> ₦{Number(booking.total_amount || 0).toLocaleString()}</span>
                                         </div>
-                                        <button className="text-brand-skyblue font-medium text-sm hover:underline">View Details</button>
+                                        <a href="/my-bookings" className="text-brand-skyblue font-medium text-sm hover:underline">Manage booking</a>
                                     </div>
                                 </div>
                             ))}
                         </div>
                     )}
 
-                    {activeTab === 'deliveries' && (
+                    {!loading && activeTab === 'deliveries' && (
                         <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-                            {loadingDeliveries ? (
+                            {loading ? (
                                 <div className="p-8 text-center text-slate-500">Loading deliveries...</div>
                             ) : deliveries.length > 0 ? (
                                 <div className="divide-y divide-slate-100">
@@ -151,7 +146,7 @@ const Dashboard = () => {
                                                 </div>
                                             </div>
                                             <button
-                                                onClick={() => handleDownload(item.id, item.title)}
+                                                onClick={() => handleDownload(item.id)}
                                                 className="flex items-center gap-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-sm font-medium transition-colors"
                                             >
                                                 <Download size={16} /> Download
@@ -171,12 +166,28 @@ const Dashboard = () => {
                         </div>
                     )}
 
-                    {activeTab === 'payments' && (
-                        <div className="bg-white rounded-2xl p-8 text-center border border-slate-100">
-                            <CreditCard size={48} className="mx-auto text-slate-300 mb-4" />
-                            <h3 className="font-bold text-slate-700">No payment history</h3>
-                            <p className="text-slate-500 text-sm mt-2">Your recent transactions will appear here.</p>
-                        </div>
+                    {!loading && activeTab === 'payments' && (
+                        payments.length === 0 ? (
+                            <div className="bg-white rounded-2xl p-8 text-center border border-slate-100">
+                                <CreditCard size={48} className="mx-auto text-slate-300 mb-4" />
+                                <h3 className="font-bold text-slate-700">No payment history</h3>
+                                <p className="text-slate-500 text-sm mt-2">Your recent transactions will appear here.</p>
+                            </div>
+                        ) : (
+                            <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden divide-y divide-slate-100">
+                                {payments.map((payment) => (
+                                    <div key={payment.id} className="p-4 flex items-center justify-between">
+                                        <div>
+                                            <p className="font-semibold text-slate-800">₦{Number(payment.amount || 0).toLocaleString()}</p>
+                                            <p className="text-xs text-slate-500">{payment.payment_reference} • {new Date(payment.created_at).toLocaleDateString()}</p>
+                                        </div>
+                                        <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase ${payment.status === 'SUCCESS' ? 'bg-green-100 text-green-600' : payment.status === 'FAILED' ? 'bg-red-100 text-red-600' : 'bg-yellow-100 text-yellow-600'}`}>
+                                            {payment.status}
+                                        </span>
+                                    </div>
+                                ))}
+                            </div>
+                        )
                     )}
                 </div>
             </div>

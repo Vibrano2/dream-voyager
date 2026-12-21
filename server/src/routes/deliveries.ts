@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import supabase from '../config/supabase.js';
 import { requireAuth } from '../middleware/auth.js';
+import { parsePagination } from '../utils/validate.js';
 
 const router = Router();
 
@@ -19,13 +20,14 @@ router.get('/my-deliveries', requireAuth, async (req: any, res) => {
                 )
             `)
             .eq('user_id', userId)
-            .order('created_at', { ascending: false });
+            .order('created_at', { ascending: false })
+            .range(parsePagination(req).offset, parsePagination(req).rangeEnd);
 
         if (error) throw error;
 
         res.json(data);
     } catch (error: any) {
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: 'Internal server error' });
     }
 });
 
@@ -59,7 +61,7 @@ router.get('/download/:id', requireAuth, async (req: any, res) => {
         res.json({ downloadUrl: delivery.file_url });
 
     } catch (error: any) {
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: 'Internal server error' });
     }
 });
 

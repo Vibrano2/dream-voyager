@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { submitInquiry } from '../services/inquiries';
 import { Briefcase, Users, Globe, TrendingUp, ArrowRight, CheckCircle2, Clock, DollarSign, Shield, Zap, BarChart3, Headphones } from 'lucide-react';
 
 interface CorporateService {
@@ -45,12 +46,26 @@ const Corporate = () => {
         message: ''
     });
 
+    const [submitting, setSubmitting] = useState(false);
+    const [submitError, setSubmitError] = useState('');
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        setSubmitting(true);
+        setSubmitError('');
         try {
-            await new Promise(resolve => setTimeout(resolve, 1000)); // Mock API delay
-            // TODO: Implement actual backend endpoint for corporate inquiries
-            // await api.post('/corporate/inquiry', formData); 
+            await submitInquiry({
+                type: 'corporate',
+                name: formData.contactPerson,
+                email: formData.email,
+                phone: formData.phone,
+                subject: `Corporate travel inquiry — ${formData.companyName}`,
+                message: formData.message || 'Corporate travel inquiry',
+                details: {
+                    company: formData.companyName,
+                    employees: formData.employees
+                }
+            });
             alert('Thank you for your interest! Our corporate travel team will contact you shortly.');
             setFormData({
                 companyName: '',
@@ -60,9 +75,11 @@ const Corporate = () => {
                 employees: '',
                 message: ''
             });
-        } catch (error) {
+        } catch (error: any) {
             console.error('Error submitting form:', error);
-            alert('Something went wrong. Please try again.');
+            setSubmitError(error.response?.data?.error || 'Something went wrong. Please try again, or call us directly.');
+        } finally {
+            setSubmitting(false);
         }
     };
 
@@ -262,11 +279,13 @@ const Corporate = () => {
                                 </div>
                             </div>
 
+                            {submitError && <p className="text-red-600 text-sm">{submitError}</p>}
                             <button
                                 type="submit"
-                                className="w-full bg-gradient-to-r from-blue-500 to-cyan-500 text-white py-4 rounded-xl font-semibold hover:from-blue-600 hover:to-cyan-600 transition-all shadow-lg hover:shadow-xl flex items-center justify-center gap-2"
+                                disabled={submitting}
+                                className="w-full bg-gradient-to-r from-blue-500 to-cyan-500 text-white py-4 rounded-xl font-semibold hover:from-blue-600 hover:to-cyan-600 transition-all shadow-lg hover:shadow-xl flex items-center justify-center gap-2 disabled:opacity-60"
                             >
-                                Submit Request
+                                {submitting ? 'Submitting...' : 'Submit Request'}
                                 <ArrowRight size={20} />
                             </button>
                         </form>

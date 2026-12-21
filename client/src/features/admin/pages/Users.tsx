@@ -19,6 +19,31 @@ const AdminUsers = () => {
     const [roleFilter, setRoleFilter] = useState('all');
     const [showModal, setShowModal] = useState(false);
     const [selectedUser, setSelectedUser] = useState<UserProfile | null>(null);
+    const [editing, setEditing] = useState(false);
+    const [editForm, setEditForm] = useState({ full_name: '', phone: '' });
+    const [saving, setSaving] = useState(false);
+
+    const startEditing = () => {
+        if (!selectedUser) return;
+        setEditForm({ full_name: selectedUser.full_name || '', phone: selectedUser.phone || '' });
+        setEditing(true);
+    };
+
+    const saveEdit = async () => {
+        if (!selectedUser) return;
+        setSaving(true);
+        try {
+            const res = await api.put(`/admin/users/${selectedUser.id}`, editForm);
+            setSelectedUser({ ...selectedUser, ...res.data });
+            setEditing(false);
+            fetchUsers();
+        } catch (error) {
+            console.error('Failed to update user', error);
+            alert('Failed to update user');
+        } finally {
+            setSaving(false);
+        }
+    };
 
     const fetchUsers = async () => {
         try {
@@ -199,6 +224,7 @@ const AdminUsers = () => {
                                             <button
                                                 onClick={() => {
                                                     setSelectedUser(user);
+                                                    setEditing(false);
                                                     setShowModal(true);
                                                 }}
                                                 className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
@@ -305,6 +331,29 @@ const AdminUsers = () => {
                                 </div>
                             </div>
 
+                            {editing && (
+                                <div className="space-y-3 pt-4 border-t border-slate-100">
+                                    <div>
+                                        <label className="block text-sm font-medium text-slate-700 mb-1">Full Name</label>
+                                        <input
+                                            type="text"
+                                            value={editForm.full_name}
+                                            onChange={(e) => setEditForm({ ...editForm, full_name: e.target.value })}
+                                            className="w-full px-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-slate-700 mb-1">Phone</label>
+                                        <input
+                                            type="text"
+                                            value={editForm.phone}
+                                            onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
+                                            className="w-full px-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        />
+                                    </div>
+                                </div>
+                            )}
+
                             {/* Actions */}
                             <div className="flex gap-3 pt-4 border-t border-slate-100">
                                 <button
@@ -316,15 +365,22 @@ const AdminUsers = () => {
                                 >
                                     Close
                                 </button>
-                                <button
-                                    onClick={() => {
-                                        // TODO: Implement edit functionality
-                                        alert('Edit functionality coming soon!');
-                                    }}
-                                    className="flex-1 px-4 py-2 bg-gradient-to-r from-blue-600 to-cyan-600 text-white rounded-lg hover:from-blue-700 hover:to-cyan-700 transition-all font-medium"
-                                >
-                                    Edit User
-                                </button>
+                                {editing ? (
+                                    <button
+                                        onClick={saveEdit}
+                                        disabled={saving}
+                                        className="flex-1 px-4 py-2 bg-gradient-to-r from-blue-600 to-cyan-600 text-white rounded-lg hover:from-blue-700 hover:to-cyan-700 transition-all font-medium disabled:opacity-60"
+                                    >
+                                        {saving ? 'Saving...' : 'Save Changes'}
+                                    </button>
+                                ) : (
+                                    <button
+                                        onClick={startEditing}
+                                        className="flex-1 px-4 py-2 bg-gradient-to-r from-blue-600 to-cyan-600 text-white rounded-lg hover:from-blue-700 hover:to-cyan-700 transition-all font-medium"
+                                    >
+                                        Edit User
+                                    </button>
+                                )}
                             </div>
                         </div>
                     </div>

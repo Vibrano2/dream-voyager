@@ -5,6 +5,7 @@ import { initializePayment, verifyPayment, generatePaymentReference, ngnToKobo }
 import supabase from '../config/supabase.js';
 import { sendBookingConfirmation } from '../services/emailService.js';
 import { bookingPayableError } from '../services/bookingRules.js';
+import { parsePagination } from '../utils/validate.js';
 
 const router = express.Router();
 
@@ -63,7 +64,8 @@ const settleSuccessfulPayment = async (payment: any, paystackData: any, notifyEm
                 package_title: booking.packages?.title,
                 travel_date: booking.travel_date ? new Date(booking.travel_date).toDateString() : undefined,
                 passengers: booking.passengers,
-                total_amount: booking.total_amount
+                total_amount: booking.total_amount,
+                paid: true
             });
         }
     }
@@ -260,7 +262,8 @@ router.get('/user', requireAuth, async (req: Request, res: Response) => {
             .from('payments')
             .select('*, bookings(*)')
             .eq('user_id', req.user!.id)
-            .order('created_at', { ascending: false });
+            .order('created_at', { ascending: false })
+            .range(parsePagination(req).offset, parsePagination(req).rangeEnd);
 
         if (error) {
             console.error('Fetch payments error:', error);

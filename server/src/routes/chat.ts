@@ -29,10 +29,13 @@ Guidelines:
 
 router.post('/', async (req: Request, res: Response) => {
     try {
-        const { message, history } = req.body;
+        const { message, history } = req.body ?? {};
 
-        if (!message) {
-            return res.status(400).json({ error: 'Message is required' });
+        if (typeof message !== 'string' || !message.trim() || message.length > 1000) {
+            return res.status(400).json({ error: 'Message is required (max 1000 characters)' });
+        }
+        if (history !== undefined && !Array.isArray(history)) {
+            return res.status(400).json({ error: 'Invalid history' });
         }
 
         // Get API key at runtime to ensure all .env files are loaded
@@ -55,16 +58,18 @@ router.post('/', async (req: Request, res: Response) => {
         const messages: any[] = [
             { role: "system", content: SYSTEM_PROMPT },
             { role: "assistant", content: "Understood. I am ready to assist Dream Voyager customers with luxury travel inquiries, visa assistance, and package details." },
-            ...(history || []).map((msg: any) => ({
-                role: msg.sender === 'user' ? 'user' : 'assistant', // OpenAI uses 'assistant', client might send 'model' or 'ai'
-                content: msg.text
-            })),
+            ...(history || []).slice(-10).map((msg: any) => ({
+                role: msg?.sender === 'user' ? 'user' : 'assistant',
+                content: typeof msg?.text === 'string' ? msg.text.slice(0, 1000) : ''
+            })).filter((msg: any) => msg.content),
             { role: "user", content: message }
         ];
 
         const completion = await openai.chat.completions.create({
             messages: messages,
-            model: "gpt-3.5-turbo",
+            model: process.env.OPENAI_CHAT_MODEL || "gpt-3.5-turbo",
+            max_tokens: 400,
+            temperature: 0.7,
         });
 
         const text = completion.choices[0].message.content;

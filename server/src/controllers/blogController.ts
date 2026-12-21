@@ -2,6 +2,34 @@ import { Request, Response } from 'express';
 import { createClient } from '@supabase/supabase-js';
 import supabase from '../config/supabase.js';
 import OpenAI from 'openai';
+import { cleanString, cleanBoolean, cleanStringArray, parsePagination } from '../utils/validate.js';
+
+// Allowlisted, type-checked blog fields — raw bodies never reach the DB.
+const sanitizeBlog = (body: any): Record<string, any> | null => {
+    if (!body || typeof body !== 'object') return null;
+    const out: Record<string, any> = {};
+    const stringFields: Array<[string, number]> = [
+        ['title', 200], ['content', 50000], ['author', 120], ['image_url', 1000]
+    ];
+    for (const [field, max] of stringFields) {
+        if (body[field] !== undefined) {
+            const value = cleanString(body[field], max, false);
+            if (value === null) return null;
+            out[field] = value;
+        }
+    }
+    if (body.tags !== undefined) {
+        const tags = cleanStringArray(body.tags, 20, 50);
+        if (tags === null) return null;
+        out.tags = tags;
+    }
+    if (body.published !== undefined) {
+        const published = cleanBoolean(body.published);
+        if (published === null) return null;
+        out.published = published;
+    }
+    return out;
+};
 
 // @desc    Get all published blogs (public) or all blogs (admin)
 export const getBlogs = async (req: Request, res: Response) => {
@@ -15,7 +43,10 @@ export const getBlogs = async (req: Request, res: Response) => {
             query = query.eq('published', true);
         }
 
-        const { data: blogs, error } = await query.order('created_at', { ascending: false });
+        const { offset, rangeEnd } = parsePagination(req);
+        const { data: blogs, error } = await query
+            .order('created_at', { ascending: false })
+            .range(offset, rangeEnd);
 
         if (error) {
             console.error('Fetch blogs error:', error);
@@ -25,7 +56,7 @@ export const getBlogs = async (req: Request, res: Response) => {
         res.status(200).json({ blogs });
     } catch (error: any) {
         console.error('Get blogs error:', error);
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: 'Internal server error' });
     }
 };
 
@@ -47,16 +78,17 @@ export const getBlogById = async (req: Request, res: Response) => {
         res.status(200).json({ blog });
     } catch (error: any) {
         console.error('Get blog error:', error);
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: 'Internal server error' });
     }
 };
 
 // @desc    Create a new blog post (admin only)
 export const createBlog = async (req: Request, res: Response) => {
     try {
-        const blogData = req.body;
-
-        // Default published to true if not provided
+        const blogData = sanitizeBlog(req.body);
+        if (!blogData || !blogData.title) {
+            return res.status(400).json({ error: 'Invalid blog data (title is required)' });
+        }
         if (blogData.published === undefined) {
             blogData.published = true;
         }
@@ -83,13 +115,13 @@ export const createBlog = async (req: Request, res: Response) => {
 
         if (error) {
             console.error('[Create Blog Error] DB Error:', JSON.stringify(error, null, 2));
-            return res.status(500).json({ error: `Failed to create blog post: ${error.message}` });
+            return res.status(500).json({ error: 'Internal server error' });
         }
 
         res.status(201).json({ blog: newBlog, message: 'Blog post created successfully' });
     } catch (error: any) {
         console.error('Create blog error:', error);
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: 'Internal server error' });
     }
 };
 
@@ -97,7 +129,10 @@ export const createBlog = async (req: Request, res: Response) => {
 export const updateBlog = async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
-        const updates = req.body;
+        const updates = sanitizeBlog(req.body);
+        if (!updates || Object.keys(updates).length === 0) {
+            return res.status(400).json({ error: 'No valid fields to update' });
+        }
 
         const token = req.headers.authorization?.split(' ')[1];
         const supabaseUrl = process.env.SUPABASE_URL;
@@ -122,13 +157,13 @@ export const updateBlog = async (req: Request, res: Response) => {
 
         if (error) {
             console.error('[Update Blog Error] DB Error:', JSON.stringify(error, null, 2));
-            return res.status(500).json({ error: `Failed to update blog post: ${error.message}` });
+            return res.status(500).json({ error: 'Internal server error' });
         }
 
         res.status(200).json({ blog: updatedBlog, message: 'Blog post updated successfully' });
     } catch (error: any) {
         console.error('Update blog error:', error);
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: 'Internal server error' });
     }
 };
 
@@ -150,58 +185,24 @@ export const deleteBlog = async (req: Request, res: Response) => {
         res.status(200).json({ message: 'Blog post deleted successfully' });
     } catch (error: any) {
         console.error('Delete blog error:', error);
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: 'Internal server error' });
     }
 };
 
 // @desc    Generate a blog post using AI (admin only)
 export const generateAIBlog = async (req: Request, res: Response) => {
     try {
-        const { topic } = req.body;
+        const topic = cleanString(req.body?.topic, 200);
 
         if (!topic) {
-            return res.status(400).json({ error: 'Topic is required' });
+            return res.status(400).json({ error: 'Topic is required (max 200 characters)' });
         }
 
         const apiKey = process.env.OPENAI_API_KEY || '';
 
-        // If no real API key is provided, return a highly realistic mock blog post!
         if (!apiKey || apiKey === 'your_openai_api_key_here') {
-            console.log('Using Mock AI Blog Generator because no real OPENAI_API_KEY was found.');
-            
-            // Simulate a brief AI "thinking" delay
-            await new Promise(resolve => setTimeout(resolve, 2000));
-            
-            // Array of beautiful high-quality travel images for variety
-            const mockImages = [
-                'https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&fit=crop&q=80',
-                'https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&q=80',
-                'https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?auto=format&fit=crop&q=80',
-                'https://images.unsplash.com/photo-1504150558240-0b4fd8946624?auto=format&fit=crop&q=80',
-                'https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?auto=format&fit=crop&q=80'
-            ];
-            const randomImage = mockImages[Math.floor(Math.random() * mockImages.length)];
-            
-            // Format the title nicely
-            const formattedTitle = topic.charAt(0).toUpperCase() + topic.slice(1);
-            
-            return res.status(200).json({
-                blog: {
-                    title: formattedTitle.length > 50 ? formattedTitle : `Guide to ${formattedTitle}`,
-                    content: `Here is your comprehensive guide to exploring the beauty of ${topic}. Whether you are seeking adventure, relaxation, or cultural immersion, this destination offers an unforgettable experience.
-
-There is nothing quite like exploring ${topic}. From its stunning landscapes to its vibrant local culture, it is a destination that captivates every traveler. In this guide, we will explore everything you need to know to make the most of your journey.
-
-When visiting ${topic}, you absolutely cannot miss the incredible highlights. You can capture the perfect photo at the most famous iconic landmarks, step off the beaten path to discover local secrets, and experience panoramic vistas that will leave you speechless.
-
-A trip to ${topic} isn't complete without indulging in the local flavors. The culinary scene is a perfect blend of traditional recipes and modern gastronomy. Be sure to try the local street food, as well as the fine dining establishments that source fresh, regional ingredients.
-
-If you are planning your trip, the shoulder seasons offer great weather and fewer crowds. Local transit is reliable, but renting a car gives you the most freedom. Be sure to pack light, breathable clothing and comfortable walking shoes.
-
-${topic} is more than just a destination; it is an experience that will stay with you forever. Book your Dream Voyager package today and experience the world in absolute luxury!`,
-                    tags: ['travel', 'guide', 'luxury', 'vacation'],
-                    image_url: randomImage
-                }
+            return res.status(503).json({
+                error: 'AI blog generation is not configured (OPENAI_API_KEY missing on the server)'
             });
         }
 

@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import TopBar from './components/layout/TopBar';
 import Footer from './components/layout/Footer';
@@ -10,39 +11,40 @@ import { SpeedInsights } from '@vercel/speed-insights/react';
 
 // Pages
 import Home from './pages/Home';
-import Login from './features/auth/pages/Login';
-import Signup from './features/auth/pages/Signup';
-import Dashboard from './pages/Dashboard';
-import Destinations from './pages/Destinations';
-import Packages from './pages/Packages';
-import Services from './pages/Services';
-import About from './pages/About';
-import Blog from './pages/Blog';
-import BlogDetail from './pages/BlogDetail';
-import Flights from './pages/Flights';
-import Hotels from './pages/Hotels';
-import Visa from './pages/Visa';
-import StudyVisa from './pages/StudyVisa';
-import Honeymoon from './pages/Honeymoon';
-import Corporate from './pages/Corporate';
-import MyBookings from './features/bookings/pages/MyBookings';
-import Payment from './pages/Payment';
-import PaymentCallback from './pages/PaymentCallback';
-import BookingConfirmation from './features/bookings/pages/BookingConfirmation';
-import Book from './features/bookings/pages/Book';
-import AdminLayout from './features/admin/layouts/AdminLayout';
-import AdminLogin from './features/admin/pages/AdminLogin';
-import AdminDashboard from './features/admin/pages/Dashboard';
-import AdminBookings from './features/admin/pages/Bookings';
-import AdminPackages from './features/admin/pages/Packages';
-import AdminUsers from './features/admin/pages/Users';
-import AdminBlogs from './features/admin/pages/Blogs';
-import AdminSettings from './features/admin/pages/Settings';
-import Support from './pages/Support';
-import Insurance from './pages/Insurance';
-import Privacy from './pages/legal/Privacy';
-import Terms from './pages/legal/Terms';
-import Cookies from './pages/legal/Cookies';
+const Login = lazy(() => import('./features/auth/pages/Login'));
+const Signup = lazy(() => import('./features/auth/pages/Signup'));
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Destinations = lazy(() => import('./pages/Destinations'));
+const Packages = lazy(() => import('./pages/Packages'));
+const Services = lazy(() => import('./pages/Services'));
+const About = lazy(() => import('./pages/About'));
+const Blog = lazy(() => import('./pages/Blog'));
+const BlogDetail = lazy(() => import('./pages/BlogDetail'));
+const Flights = lazy(() => import('./pages/Flights'));
+const Hotels = lazy(() => import('./pages/Hotels'));
+const Visa = lazy(() => import('./pages/Visa'));
+const StudyVisa = lazy(() => import('./pages/StudyVisa'));
+const Honeymoon = lazy(() => import('./pages/Honeymoon'));
+const Corporate = lazy(() => import('./pages/Corporate'));
+const MyBookings = lazy(() => import('./features/bookings/pages/MyBookings'));
+const Payment = lazy(() => import('./pages/Payment'));
+const PaymentCallback = lazy(() => import('./pages/PaymentCallback'));
+const BookingConfirmation = lazy(() => import('./features/bookings/pages/BookingConfirmation'));
+const Book = lazy(() => import('./features/bookings/pages/Book'));
+const AdminLayout = lazy(() => import('./features/admin/layouts/AdminLayout'));
+const AdminLogin = lazy(() => import('./features/admin/pages/AdminLogin'));
+const AdminDashboard = lazy(() => import('./features/admin/pages/Dashboard'));
+const AdminBookings = lazy(() => import('./features/admin/pages/Bookings'));
+const AdminPackages = lazy(() => import('./features/admin/pages/Packages'));
+const AdminUsers = lazy(() => import('./features/admin/pages/Users'));
+const AdminBlogs = lazy(() => import('./features/admin/pages/Blogs'));
+const AdminSettings = lazy(() => import('./features/admin/pages/Settings'));
+const AdminInquiries = lazy(() => import('./features/admin/pages/Inquiries'));
+const Support = lazy(() => import('./pages/Support'));
+const Insurance = lazy(() => import('./pages/Insurance'));
+const Privacy = lazy(() => import('./pages/legal/Privacy'));
+const Terms = lazy(() => import('./pages/legal/Terms'));
+const Cookies = lazy(() => import('./pages/legal/Cookies'));
 
 function App() {
   return (
@@ -53,6 +55,7 @@ function App() {
           <div className="min-h-screen bg-brand-skyblue flex flex-col">
             <TopBar />
             <main className="flex-1 bg-white">
+              <Suspense fallback={<div className="p-10 text-center">Loading...</div>}>
               <Routes>
                 <Route path="/" element={<Home />} />
                 <Route path="/login" element={<Login />} />
@@ -72,6 +75,7 @@ function App() {
                   <Route path="users" element={<AdminUsers />} />
                   <Route path="blogs" element={<AdminBlogs />} />
                   <Route path="settings" element={<AdminSettings />} />
+                  <Route path="inquiries" element={<AdminInquiries />} />
                 </Route>
 
                 <Route path="/destinations" element={<Destinations />} />
@@ -94,6 +98,7 @@ function App() {
                 <Route path="/terms" element={<Terms />} />
                 <Route path="/cookies" element={<Cookies />} />
               </Routes>
+              </Suspense>
             </main>
             <Footer />
             <ChatWidget />

@@ -48,7 +48,7 @@ const Signup = () => {
 
             // Auto login after signup if session returned
             if (session) {
-                login(session.access_token, user);
+                login(session.access_token, user, session.refresh_token);
                 navigate('/dashboard');
             } else {
                 // If email confirmation enabled, might check message

@@ -1,100 +1,27 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { fetchPackages } from '../services/packages';
 import { useNavigate } from 'react-router-dom';
 import { Heart, MapPin, Calendar, ArrowRight, Search, Star, Sparkles, Wine, Palmtree } from 'lucide-react';
 
 interface HoneymoonPackage {
-    id: number;
+    id: string;
     title: string;
     destination: string;
     image: string;
     duration: string;
     rating: number;
-    reviews: number;
     price: string;
+    priceNumeric: number;
     includes: string[];
     description: string;
     featured?: boolean;
 }
 
-const honeymoonPackages: HoneymoonPackage[] = [
-    {
-        id: 1,
-        title: "Maldives Paradise Romance",
-        destination: "Maldives",
-        image: "https://images.unsplash.com/photo-1514282401047-d79a71a590e8?auto=format&fit=crop&q=80&w=800",
-        duration: "7 Days / 6 Nights",
-        rating: 5.0,
-        reviews: 245,
-        price: "₦4,500,000",
-        includes: ["Overwater Villa", "Private Pool", "Couples Spa", "Candlelit Dinners", "Water Sports"],
-        description: "Ultimate luxury in an overwater villa with private pool and stunning ocean views",
-        featured: true
-    },
-    {
-        id: 2,
-        title: "Santorini Sunset Romance",
-        destination: "Santorini, Greece",
-        image: "https://images.unsplash.com/photo-1570077188670-e3a8d69ac5ff?auto=format&fit=crop&q=80&w=800",
-        duration: "6 Days / 5 Nights",
-        rating: 4.9,
-        reviews: 189,
-        price: "₦3,200,000",
-        includes: ["Cave Hotel Suite", "Wine Tasting", "Sunset Cruise", "Couples Massage", "Private Tours"],
-        description: "Romantic escape in a luxury cave hotel with breathtaking caldera views",
-        featured: true
-    },
-    {
-        id: 3,
-        title: "Bali Tropical Getaway",
-        destination: "Bali, Indonesia",
-        image: "https://images.unsplash.com/photo-1537996194471-e657df975ab4?auto=format&fit=crop&q=80&w=800",
-        duration: "8 Days / 7 Nights",
-        rating: 4.8,
-        reviews: 312,
-        price: "₦2,800,000",
-        includes: ["Private Villa", "Jungle Views", "Spa Treatments", "Cultural Tours", "Beach Access"],
-        description: "Secluded villa surrounded by lush tropical gardens and rice terraces"
-    },
-    {
-        id: 4,
-        title: "Paris City of Love",
-        destination: "Paris, France",
-        image: "https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&q=80&w=800",
-        duration: "5 Days / 4 Nights",
-        rating: 4.7,
-        reviews: 156,
-        price: "₦3,500,000",
-        includes: ["5-Star Hotel", "Eiffel Tower Dinner", "Seine Cruise", "Museum Passes", "Champagne Tour"],
-        description: "Classic romance in the heart of Paris with iconic experiences"
-    },
-    {
-        id: 5,
-        title: "Seychelles Beach Bliss",
-        destination: "Seychelles",
-        image: "https://images.unsplash.com/photo-1589197331516-4d84b72ebde3?auto=format&fit=crop&q=80&w=800",
-        duration: "7 Days / 6 Nights",
-        rating: 4.9,
-        reviews: 198,
-        price: "₦4,200,000",
-        includes: ["Beachfront Villa", "Island Hopping", "Snorkeling", "Private Beach Dinners", "Spa Package"],
-        description: "Pristine beaches and crystal-clear waters in a tropical paradise"
-    },
-    {
-        id: 6,
-        title: "Dubai Luxury Romance",
-        destination: "Dubai, UAE",
-        image: "https://images.unsplash.com/photo-1512453979798-5ea936a7fe48?auto=format&fit=crop&q=80&w=800",
-        duration: "5 Days / 4 Nights",
-        rating: 4.8,
-        reviews: 223,
-        price: "₦3,800,000",
-        includes: ["Burj Al Arab Suite", "Desert Safari", "Yacht Cruise", "Fine Dining", "Shopping Tour"],
-        description: "Opulent luxury in the world's most glamorous city"
-    }
-];
-
 const Honeymoon = () => {
     const navigate = useNavigate();
+    const [honeymoonPackages, setHoneymoonPackages] = useState<HoneymoonPackage[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState('');
     const [searchParams, setSearchParams] = useState({
         destination: '',
         duration: '',
@@ -102,17 +29,47 @@ const Honeymoon = () => {
         travelers: 2
     });
 
+    useEffect(() => {
+        let cancelled = false;
+        (async () => {
+            try {
+                const packages = await fetchPackages('honeymoon');
+                if (!cancelled) {
+                    setHoneymoonPackages(packages.map(pkg => ({
+                        id: pkg.id,
+                        title: pkg.title,
+                        destination: pkg.location,
+                        image: pkg.image,
+                        duration: pkg.duration,
+                        rating: pkg.rating,
+                        price: pkg.price,
+                        priceNumeric: pkg.priceNumeric,
+                        includes: pkg.inclusions || [],
+                        description: pkg.description,
+                        featured: pkg.featured
+                    })));
+                }
+            } catch (error) {
+                console.error('Failed to load honeymoon packages', error);
+                if (!cancelled) setLoadError('We could not load honeymoon packages right now. Please try again shortly, or contact support for a tailored quote.');
+            } finally {
+                if (!cancelled) setLoading(false);
+            }
+        })();
+        return () => { cancelled = true; };
+    }, []);
+
     const handleBook = (pkg: HoneymoonPackage) => {
         // Navigate to booking page with package details
         navigate('/book', {
             state: {
                 type: 'package',
-                packageData: {
-                    id: `mock-${pkg.id}`, // Mock ID since these aren't in DB yet
-                    title: pkg.title,
-                    price: parseInt(pkg.price.replace(/[^0-9]/g, '')),
-                    description: pkg.description
-                }
+                packageId: pkg.id,
+                packageTitle: pkg.title,
+                packagePrice: pkg.priceNumeric,
+                packageImage: pkg.image,
+                packageLocation: pkg.destination,
+                bookingType: 'package'
             }
         });
     };
@@ -131,7 +88,7 @@ const Honeymoon = () => {
 
         let matchBudget = true;
         if (searchParams.budget) {
-            const price = parseInt(pkg.price.replace(/[^0-9]/g, ''));
+            const price = pkg.priceNumeric;
             if (searchParams.budget === 'budget') matchBudget = price < 2000000;
             if (searchParams.budget === 'mid') matchBudget = price >= 2000000 && price <= 4000000;
             if (searchParams.budget === 'luxury') matchBudget = price > 4000000;
@@ -239,6 +196,15 @@ const Honeymoon = () => {
                     </p>
                 </div>
 
+                {loading ? (
+                    <div className="text-center py-20 bg-slate-50 rounded-2xl">
+                        <p className="text-slate-500 text-lg">Loading honeymoon packages...</p>
+                    </div>
+                ) : loadError ? (
+                    <div className="text-center py-20 bg-slate-50 rounded-2xl">
+                        <p className="text-slate-500 text-lg">{loadError}</p>
+                    </div>
+                ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                     {filteredPackages.length > 0 ? (
                         filteredPackages.map((pkg) => (
@@ -261,7 +227,6 @@ const Honeymoon = () => {
                                     <div className="absolute top-4 right-4 bg-white/95 backdrop-blur-sm px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow-lg">
                                         <Star size={16} className="text-pink-500 fill-current" />
                                         <span className="font-bold text-slate-900">{pkg.rating}</span>
-                                        <span className="text-slate-500 text-sm">({pkg.reviews})</span>
                                     </div>
 
                                     <div className="absolute bottom-4 left-4 right-4">
@@ -315,10 +280,15 @@ const Honeymoon = () => {
                         ))
                     ) : (
                         <div className="col-span-full text-center py-12">
-                            <p className="text-slate-500 text-lg">No honeymoon packages found matching your criteria.</p>
+                            <p className="text-slate-500 text-lg">
+                                {honeymoonPackages.length === 0
+                                    ? 'No honeymoon packages are available yet — contact support for a tailored quote.'
+                                    : 'No honeymoon packages found matching your criteria.'}
+                            </p>
                         </div>
                     )}
                 </div>
+                )}
             </div>
 
             {/* Why Choose Us */}

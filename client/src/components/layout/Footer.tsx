@@ -1,7 +1,23 @@
+import { useState } from 'react';
 import { Mail, Phone, MapPin, Facebook, Instagram, Twitter, Linkedin } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { subscribeNewsletter } from '../../services/inquiries';
 
 const Footer = () => {
+    const [newsletterEmail, setNewsletterEmail] = useState('');
+    const [newsletterStatus, setNewsletterStatus] = useState<'idle' | 'sending' | 'done' | 'error'>('idle');
+
+    const handleSubscribe = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setNewsletterStatus('sending');
+        try {
+            await subscribeNewsletter(newsletterEmail);
+            setNewsletterStatus('done');
+            setNewsletterEmail('');
+        } catch {
+            setNewsletterStatus('error');
+        }
+    };
     return (
         <footer className="bg-black text-white">
             {/* Main Footer */}
@@ -130,16 +146,29 @@ const Footer = () => {
                         {/* Newsletter */}
                         <div className="mt-6">
                             <h4 className="font-medium mb-2 text-sm">Subscribe to Newsletter</h4>
-                            <div className="flex gap-2">
+                            <form className="flex gap-2" onSubmit={handleSubscribe}>
                                 <input
                                     type="email"
+                                    required
+                                    value={newsletterEmail}
+                                    onChange={(e) => setNewsletterEmail(e.target.value)}
                                     placeholder="Your email"
                                     className="flex-1 px-3 py-2 rounded-lg bg-white/10 border border-white/20 text-white placeholder-gray-400 text-sm focus:outline-none focus:border-brand-skyblue"
                                 />
-                                <button className="px-4 py-2 bg-brand-orange hover:bg-[#d67a1f] rounded-lg font-medium text-sm transition-colors">
-                                    Subscribe
+                                <button
+                                    type="submit"
+                                    disabled={newsletterStatus === 'sending'}
+                                    className="px-4 py-2 bg-brand-orange hover:bg-[#d67a1f] rounded-lg font-medium text-sm transition-colors disabled:opacity-60"
+                                >
+                                    {newsletterStatus === 'sending' ? '...' : 'Subscribe'}
                                 </button>
-                            </div>
+                            </form>
+                            {newsletterStatus === 'done' && (
+                                <p className="text-green-400 text-xs mt-2">Subscribed — welcome aboard!</p>
+                            )}
+                            {newsletterStatus === 'error' && (
+                                <p className="text-red-400 text-xs mt-2">Could not subscribe. Please check your email and try again.</p>
+                            )}
                         </div>
                     </div>
                 </div>

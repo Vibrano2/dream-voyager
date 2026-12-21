@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { submitInquiry } from '../services/inquiries';
 import { Shield, CheckCircle2, AlertCircle, ArrowRight, Phone, FileText, Umbrella } from 'lucide-react';
 
 const Insurance = () => {
@@ -12,10 +13,28 @@ const Insurance = () => {
         travelers: '1'
     });
 
+    const [submitting, setSubmitting] = useState(false);
+    const [submitError, setSubmitError] = useState('');
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        setSubmitting(true);
+        setSubmitError('');
         try {
-            await new Promise(resolve => setTimeout(resolve, 1000)); // Mock API
+            await submitInquiry({
+                type: 'insurance',
+                name: formData.name,
+                email: formData.email,
+                phone: formData.phone,
+                subject: `Travel insurance quote — ${formData.destination}`,
+                message: `Insurance quote request for ${formData.travelers} traveler(s) to ${formData.destination}.`,
+                details: {
+                    destination: formData.destination,
+                    travelDate: formData.travelDate,
+                    durationDays: formData.duration,
+                    travelers: formData.travelers
+                }
+            });
             alert('Your insurance quote request has been received. One of our agents will contact you shortly.');
             setFormData({
                 name: '',
@@ -26,9 +45,11 @@ const Insurance = () => {
                 duration: '',
                 travelers: '1'
             });
-        } catch (error) {
+        } catch (error: any) {
             console.error('Error submitting form:', error);
-            alert('Something went wrong. Please try again.');
+            setSubmitError(error.response?.data?.error || 'Something went wrong. Please try again, or call us directly.');
+        } finally {
+            setSubmitting(false);
         }
     };
 
@@ -173,8 +194,9 @@ const Insurance = () => {
                                 </div>
                             </div>
 
-                            <button type="submit" className="w-full bg-indigo-600 text-white py-3 rounded-xl font-bold hover:bg-indigo-700 transition-colors flex items-center justify-center gap-2">
-                                Request Quote <ArrowRight size={18} />
+                            {submitError && <p className="text-red-600 text-sm">{submitError}</p>}
+                            <button type="submit" disabled={submitting} className="w-full bg-indigo-600 text-white py-3 rounded-xl font-bold hover:bg-indigo-700 transition-colors flex items-center justify-center gap-2 disabled:opacity-60">
+                                {submitting ? 'Submitting...' : 'Request Quote'} <ArrowRight size={18} />
                             </button>
                         </form>
                     </div>

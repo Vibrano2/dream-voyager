@@ -13,6 +13,7 @@ import chatRouter from './routes/chat.js';
 import { deliveriesRouter } from './routes/deliveries.js';
 import { adminRouter } from './routes/admin.js';
 import blogsRouter from './routes/blogs.js';
+import inquiriesRouter from './routes/inquiries.js';
 import { requireAuth, requireRole } from './middleware/auth.js';
 
 
@@ -21,6 +22,22 @@ import { requireAuth, requireRole } from './middleware/auth.js';
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+
+// Behind Render/Vercel the socket IP is the proxy's; without trust proxy the
+// rate limiter buckets every visitor together. Trust exactly one hop in
+// production (or when TRUST_PROXY=1), never blindly in local dev.
+if (process.env.NODE_ENV === 'production' || process.env.TRUST_PROXY === '1') {
+    app.set('trust proxy', 1);
+}
+
+// Fail closed in production instead of running with placeholder credentials.
+if (process.env.NODE_ENV === 'production') {
+    const required = ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY'];
+    const missing = required.filter((name) => !process.env[name]);
+    if (missing.length > 0) {
+        throw new Error(`Missing required environment variables: ${missing.join(', ')}`);
+    }
+}
 
 // Security Middleware
 app.use(helmet()); // Sets various HTTP headers for security
@@ -62,6 +79,27 @@ const limiter = rateLimit({
 });
 app.use('/api/', limiter);
 
+// Credential endpoints get a much stricter budget (brute-force protection),
+// and the public AI chat gets its own cap so it cannot drain the OpenAI bill.
+const authLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 30,
+    message: { error: 'Too many attempts, please try again later.' }
+});
+const chatLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 30,
+    message: { error: 'Too many messages, please try again later.' }
+});
+app.use('/api/auth/login', authLimiter);
+app.use('/api/auth/signup', authLimiter);
+app.use('/api/chat', chatLimiter);
+app.use('/api/inquiries', rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 20,
+    message: { error: 'Too many submissions, please try again later.' }
+}));
+
 // Routes
 app.use('/api/bookings', bookingsRouter);
 app.use('/api/payments', paymentsRouter);
@@ -71,6 +109,7 @@ app.use('/api/chat', chatRouter);
 app.use('/api/deliveries', deliveriesRouter);
 app.use('/api/admin', adminRouter);
 app.use('/api/blogs', blogsRouter);
+app.use('/api/inquiries', inquiriesRouter);
 
 app.get('/', (req: Request, res: Response) => {
     res.json({ message: 'Dream Voyager API is secure and running' });

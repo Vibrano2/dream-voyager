@@ -4,6 +4,7 @@ import { requireAuth } from '../middleware/auth.js';
 import { sendBookingConfirmation } from '../services/emailService.js';
 import { initializePayment, generatePaymentReference, ngnToKobo } from '../services/paystack.js';
 import { bookingPayableError } from '../services/bookingRules.js';
+import { isEmail, cleanString, parsePagination } from '../utils/validate.js';
 
 const router = express.Router();
 
@@ -44,12 +45,13 @@ router.get('/', requireAuth, async (req: Request, res: Response) => {
             query = query.eq('user_id', req.user.id);
         }
 
-        const { data, error } = await query;
+        const { offset, rangeEnd } = parsePagination(req);
+        const { data, error } = await query.range(offset, rangeEnd);
 
         if (error) throw error;
         res.json(data);
     } catch (error: any) {
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: 'Internal server error' });
     }
 });
 
@@ -93,7 +95,7 @@ router.get('/:id', requireAuth, async (req: Request, res: Response) => {
 
         res.json(data);
     } catch (error: any) {
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: 'Internal server error' });
     }
 });
 
@@ -121,6 +123,25 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
         }
         if (travel_date && Number.isNaN(Date.parse(travel_date))) {
             return res.status(400).json({ error: 'Invalid travel_date' });
+        }
+        if (package_id !== undefined && package_id !== null && !cleanString(package_id, 64)) {
+            return res.status(400).json({ error: 'Invalid package_id' });
+        }
+        if (passenger_details !== undefined &&
+            (!Array.isArray(passenger_details) || passenger_details.length > 20 ||
+             passenger_details.some((p: any) => !p || typeof p !== 'object' || Array.isArray(p)))) {
+            return res.status(400).json({ error: 'Invalid passenger_details' });
+        }
+        if (special_requests !== undefined && special_requests !== null &&
+            cleanString(special_requests, 2000, false) === null) {
+            return res.status(400).json({ error: 'special_requests too long' });
+        }
+        if (contact_email !== undefined && contact_email !== null && contact_email !== '' && !isEmail(contact_email)) {
+            return res.status(400).json({ error: 'Invalid contact_email' });
+        }
+        if (contact_phone !== undefined && contact_phone !== null &&
+            cleanString(contact_phone, 30, false) === null) {
+            return res.status(400).json({ error: 'Invalid contact_phone' });
         }
 
         let basePrice = 0;
@@ -226,10 +247,11 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
             total_amount: booking.total_amount
         };
 
-        await sendBookingConfirmation(
-            contact_email || req.user.email,
-            emailData
-        );
+        // Only ever email the account address — a client-supplied
+        // contact_email would let anyone spam arbitrary inboxes.
+        if (req.user.email) {
+            await sendBookingConfirmation(req.user.email, { ...emailData, paid: false });
+        }
 
         res.status(201).json({
             success: true,
@@ -238,7 +260,7 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
         });
     } catch (error: any) {
         console.error('Booking creation error:', error);
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: 'Internal server error' });
     }
 });
 
@@ -298,7 +320,7 @@ router.put('/:id', requireAuth, async (req: Request, res: Response) => {
             message: 'Booking updated successfully'
         });
     } catch (error: any) {
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: 'Internal server error' });
     }
 });
 
@@ -343,7 +365,7 @@ router.delete('/:id', requireAuth, async (req: Request, res: Response) => {
             booking: data
         });
     } catch (error: any) {
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: 'Internal server error' });
     }
 });
 
@@ -423,7 +445,7 @@ router.post('/:id/payment', requireAuth, async (req: Request, res: Response) => 
         });
     } catch (error: any) {
         console.error('Payment initialization error:', error);
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: 'Internal server error' });
     }
 });
 

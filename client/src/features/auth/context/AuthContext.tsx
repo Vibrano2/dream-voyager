@@ -16,8 +16,8 @@ interface AuthContextType {
     user: User | null;
     token: string | null;
     loading: boolean;
-    login: (token: string, user: User) => void;
-    logout: () => void;
+    login: (token: string, user: User, refreshToken?: string) => void;
+    logout: () => Promise<void>;
     updateUser: (user: User) => void;
     isAuthenticated: boolean;
 }
@@ -74,9 +74,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
         loadUser();
 
-        // Listen for Supabase auth state changes (e.g. after OAuth redirect)
+        // Listen for Supabase auth state changes (OAuth redirect, and
+        // automatic token refresh — supabase-js rotates the access token
+        // before expiry and we mirror the fresh one into local state).
         const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-            if (event === 'SIGNED_IN' && session) {
+            if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && session) {
                 // Sync with our local state and backend
                 // Ideally backend verifies the token, but for now we trust the session
                 // We might need to ensure a profile exists in our DB, which usually happens via trigger or manually
@@ -102,17 +104,33 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         return () => subscription.unsubscribe();
     }, [token]);
 
-    const login = useCallback((newToken: string, newUser: User) => {
+    const login = useCallback((newToken: string, newUser: User, refreshToken?: string) => {
         localStorage.setItem('token', newToken);
         setToken(newToken);
         setUser(normalizeUser(newUser));
+        // Hand the session to supabase-js so it auto-refreshes the access
+        // token instead of the session silently dying at expiry.
+        if (refreshToken) {
+            supabase.auth.setSession({ access_token: newToken, refresh_token: refreshToken })
+                .catch((error) => console.error('Failed to store session for refresh:', error));
+        }
     }, []);
 
-    const logout = useCallback(() => {
+    const logout = useCallback(async () => {
+        try {
+            // Revoke the refresh token server-side, then clear local state.
+            await api.post('/auth/logout');
+        } catch {
+            // Already-expired token etc. — local logout still proceeds.
+        }
+        try {
+            await supabase.auth.signOut();
+        } catch {
+            // Ignore: local state is cleared below regardless.
+        }
         localStorage.removeItem('token');
         setToken(null);
         setUser(null);
-        // Optional: Call backend logout endpoint
     }, []);
 
     const updateUser = useCallback((updatedUser: User) => {

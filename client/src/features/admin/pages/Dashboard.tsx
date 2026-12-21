@@ -10,6 +10,7 @@ const AdminDashboard = () => {
         totalRevenue: 0
     });
     const [loading, setLoading] = useState(true);
+    const [recentBookings, setRecentBookings] = useState<any[]>([]);
 
     useEffect(() => {
         fetchStats();
@@ -17,11 +18,12 @@ const AdminDashboard = () => {
 
     const fetchStats = async () => {
         try {
-            // For now, use mock data if backend isn't fully ready or returns empty
             const res = await api.get('/admin/stats');
             if (res.data.stats) {
                 setStats(res.data.stats);
             }
+            const bookingsRes = await api.get('/admin/bookings', { params: { limit: 5 } });
+            setRecentBookings(Array.isArray(bookingsRes.data) ? bookingsRes.data : []);
         } catch (error) {
             console.error('Failed to fetch admin stats', error);
             // Dont fail completely, just show zeros or partial data if possible
@@ -57,10 +59,32 @@ const AdminDashboard = () => {
             </div>
 
             <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-6">
-                <h3 className="font-bold text-lg mb-4">Recent Activity</h3>
-                <div className="text-center py-10 text-slate-500">
-                    Chart integration coming soon...
-                </div>
+                <h3 className="font-bold text-lg mb-4">Recent Bookings</h3>
+                {recentBookings.length === 0 ? (
+                    <div className="text-center py-10 text-slate-500">
+                        No bookings yet.
+                    </div>
+                ) : (
+                    <div className="divide-y divide-slate-100">
+                        {recentBookings.map((booking) => (
+                            <div key={booking.id} className="py-3 flex items-center justify-between gap-4">
+                                <div>
+                                    <p className="font-semibold text-slate-800">
+                                        {booking.packages?.title || booking.booking_type || 'Booking'}{' '}
+                                        <span className="text-xs font-normal text-slate-400">{booking.booking_reference}</span>
+                                    </p>
+                                    <p className="text-sm text-slate-500">
+                                        {booking.profiles?.full_name || booking.profiles?.email || 'Customer'} • {new Date(booking.created_at).toLocaleDateString()}
+                                    </p>
+                                </div>
+                                <div className="text-right">
+                                    <p className="font-bold text-slate-800">₦{Number(booking.total_amount || 0).toLocaleString()}</p>
+                                    <p className="text-xs font-bold uppercase text-slate-500">{booking.status}</p>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                )}
             </div>
         </div>
     );

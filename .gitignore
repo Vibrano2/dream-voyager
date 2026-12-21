@@ -41,3 +41,4 @@ temp/
 tmp/
 .vercel
 .env*.local
+*.zip

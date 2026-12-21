@@ -1,78 +1,43 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Filter, Search } from 'lucide-react';
 import CategorySection from '../components/home/CategorySection';
+import { fetchPackages, PackageCardData } from '../services/packages';
 
-// Mock data - in real app fetch from API
-const allPackages = [
-    {
-        title: "Atlantis The Royal Experience",
-        location: "Dubai, UAE",
-        duration: "5 Days / 4 Nights",
-        rating: 4.9,
-        image: "https://images.unsplash.com/photo-1582672060674-bc2bd808a8b5?auto=format&fit=crop&q=80&w=800",
-        price: "₦2,500,000",
-        description: "Experience the ultimate luxury at the world's most experiential resort.",
-        featured: true,
-        category: "luxury"
-    },
-    {
-        title: "Paris Romantic Escape",
-        location: "Paris, France",
-        duration: "6 Days / 5 Nights",
-        rating: 4.9,
-        image: "https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&q=80&w=800",
-        price: "₦3,800,000",
-        description: "Eiffel Tower dinner, Seine cruise, and Louvre museum tour.",
-        featured: true,
-        category: "romance"
-    },
-    {
-        title: "Bali Adventure",
-        location: "Bali, Indonesia",
-        duration: "7 Days / 6 Nights",
-        rating: 4.8,
-        image: "https://images.unsplash.com/photo-1537996194471-e657df975ab4?auto=format&fit=crop&q=80&w=800",
-        price: "₦1,800,000",
-        description: "Explore lush jungles, ancient temples, and pristine beaches.",
-        featured: false,
-        category: "adventure"
-    },
-    {
-        title: "London Business Trip",
-        location: "London, UK",
-        duration: "4 Days / 3 Nights",
-        rating: 4.5,
-        image: "https://images.unsplash.com/photo-1513635269975-59663e0ac1ad?auto=format&fit=crop&q=80&w=800",
-        price: "₦2,100,000",
-        description: "Executive stay with conference access and luxury transport.",
-        featured: false,
-        category: "corporate"
-    },
-    {
-        title: "Student Visa - Canada",
-        location: "Toronto, Canada",
-        duration: "Service",
-        rating: 5.0,
-        image: "https://images.unsplash.com/photo-1517935706615-2717063c2225?auto=format&fit=crop&q=80&w=800",
-        price: "₦500,000",
-        description: "Complete study visa application assistance and guidance.",
-        featured: false,
-        category: "visa"
-    }
-];
-
+// Categories match the packages table (see server/database/schema.sql).
 const categories = [
     { id: 'all', name: 'All Packages' },
-    { id: 'luxury', name: 'Luxury' },
-    { id: 'adventure', name: 'Adventure' },
-    { id: 'romance', name: 'Honeymoon' },
+    { id: 'dubai', name: 'Dubai' },
+    { id: 'europe', name: 'Europe' },
+    { id: 'africa', name: 'Africa' },
+    { id: 'asia', name: 'Asia' },
+    { id: 'americas', name: 'Americas' },
+    { id: 'honeymoon', name: 'Honeymoon' },
     { id: 'corporate', name: 'Corporate' },
-    { id: 'visa', name: 'Visa Assist' },
+    { id: 'study-visa', name: 'Study Visa' },
 ];
 
 const Packages = () => {
+    const [allPackages, setAllPackages] = useState<PackageCardData[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState('');
     const [selectedCategory, setSelectedCategory] = useState('all');
     const [searchTerm, setSearchTerm] = useState('');
+
+    useEffect(() => {
+        let cancelled = false;
+        (async () => {
+            try {
+                const packages = await fetchPackages();
+                if (!cancelled) setAllPackages(packages);
+            } catch (error) {
+                console.error('Failed to load packages', error);
+                if (!cancelled) setLoadError('We could not load packages right now. Please try again shortly, or contact support and tell us where you want to go.');
+            } finally {
+                if (!cancelled) setLoading(false);
+            }
+        })();
+        return () => { cancelled = true; };
+    }, []);
 
     const filteredPackages = allPackages.filter(pkg => {
         const matchesCategory = selectedCategory === 'all' || pkg.category === selectedCategory;
@@ -120,14 +85,26 @@ const Packages = () => {
                 ))}
             </div>
 
-            {filteredPackages.length > 0 ? (
+            {loading ? (
+                <div className="text-center py-20 bg-slate-50 rounded-2xl">
+                    <p className="text-slate-500 text-lg">Loading packages...</p>
+                </div>
+            ) : loadError ? (
+                <div className="text-center py-20 bg-slate-50 rounded-2xl">
+                    <p className="text-slate-500 text-lg">{loadError}</p>
+                </div>
+            ) : filteredPackages.length > 0 ? (
                 <CategorySection
                     title={selectedCategory === 'all' ? "All Packages" : `${categories.find(c => c.id === selectedCategory)?.name || ''} Packages`}
                     packages={filteredPackages}
                 />
             ) : (
                 <div className="text-center py-20 bg-slate-50 rounded-2xl">
-                    <p className="text-slate-500 text-lg">No packages found matching your criteria.</p>
+                    <p className="text-slate-500 text-lg">
+                        {allPackages.length === 0
+                            ? 'No packages are available yet — contact support and tell us where you want to go.'
+                            : 'No packages found matching your criteria.'}
+                    </p>
                     <button
                         onClick={() => { setSelectedCategory('all'); setSearchTerm(''); }}
                         className="mt-4 text-[#F49129] font-medium hover:underline"

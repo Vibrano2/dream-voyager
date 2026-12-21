@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import supabase, { createAuthClient, createUserClient } from '../config/supabase.js';
+import { isEmail, cleanString } from '../utils/validate.js';
 
 // Roles are NEVER taken from the client or from user_metadata (both are
 // user-controlled). New accounts are always 'customer'; admins are promoted
@@ -10,8 +11,11 @@ const DEFAULT_ROLE = 'customer';
 export const signup = async (req: Request, res: Response) => {
     const { email, password, fullName, phone } = req.body ?? {};
 
-    if (!email || !password || !fullName) {
-        return res.status(400).json({ error: 'Please provide email, password, and full name' });
+    if (!isEmail(email) || !password || !cleanString(fullName, 120)) {
+        return res.status(400).json({ error: 'Please provide a valid email, password, and full name' });
+    }
+    if (phone !== undefined && cleanString(phone, 30, false) === null) {
+        return res.status(400).json({ error: 'Invalid phone number' });
     }
     if (typeof password !== 'string' || password.length < 8) {
         return res.status(400).json({ error: 'Password must be at least 8 characters' });
@@ -110,7 +114,7 @@ const ensureProfile = async (token: string, user: any) => {
 export const login = async (req: Request, res: Response) => {
     const { email, password } = req.body ?? {};
 
-    if (!email || !password) {
+    if (!isEmail(email) || typeof password !== 'string' || !password || password.length > 200) {
         return res.status(400).json({ error: 'Please provide email and password' });
     }
 

@@ -103,8 +103,12 @@ const BookingForm = ({ packageId, packageTitle, packagePrice, packageImage, pack
                 if (bookingType === 'consultation') {
                     // Redirect to confirmation directly for free consultations
                     navigate(`/booking/confirm/${response.data.booking.id}`);
+                } else if (!packageId) {
+                    // Custom-priced request: our team confirms the final
+                    // price first, then payment opens (see My Bookings).
+                    navigate('/my-bookings');
                 } else {
-                    // Redirect to payment page
+                    // Package booking priced by the server: go to payment
                     navigate(`/payment/${response.data.booking.id}`);
                 }
             }

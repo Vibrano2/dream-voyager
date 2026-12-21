@@ -3,6 +3,8 @@ import CountdownTimer from '../common/CountdownTimer';
 import { Link, useNavigate } from 'react-router-dom';
 
 interface Package {
+    id?: string;
+    priceNumeric?: number;
     title: string;
     location: string;
     duration: string;
@@ -46,7 +48,9 @@ const PackageCard = ({ pkg }: PackageCardProps) => {
     const handleCardClick = () => {
         navigate('/book', {
             state: {
+                packageId: pkg.id,
                 packageTitle: pkg.title,
+                packagePrice: pkg.priceNumeric,
                 packageImage: pkg.image,
                 packageLocation: pkg.location,
                 bookingType: 'package'

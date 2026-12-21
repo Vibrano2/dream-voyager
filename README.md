@@ -39,16 +39,19 @@ cd dream-voyager
 cd server
 npm install
 ```
-Create a `.env` file in the `server` directory with the following variables:
+Create a `.env` file in the `server` directory (see `server/.env.example` for the annotated list):
 ```env
 PORT=5000
 SUPABASE_URL=your_supabase_url
 SUPABASE_ANON_KEY=your_supabase_anon_key
 SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key
+PAYSTACK_SECRET_KEY=your_paystack_secret_key
 RESEND_API_KEY=your_resend_api_key
 NODE_ENV=development
 CLIENT_URL=http://localhost:5173
 OPENAI_API_KEY=your_openai_api_key_here
+# Optional: EMAIL_FROM (verified Resend sender), SUPPORT_EMAIL (inquiry
+# alerts), OPENAI_CHAT_MODEL, TRUST_PROXY=1 behind a proxy outside production
 ```
 Run the server:
 ```bash

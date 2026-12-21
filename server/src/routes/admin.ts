@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import supabase from '../config/supabase.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
+import { parsePagination, cleanString, cleanBoolean } from '../utils/validate.js';
 
 const router = Router();
 
@@ -43,13 +44,14 @@ router.get('/stats', async (req, res) => {
             }
         });
     } catch (error: any) {
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: 'Internal server error' });
     }
 });
 
 // GET /api/admin/bookings - List all bookings
 router.get('/bookings', async (req, res) => {
     try {
+        const { offset, rangeEnd } = parsePagination(req);
         const { data, error } = await supabase
             .from('bookings')
             .select(`
@@ -57,12 +59,13 @@ router.get('/bookings', async (req, res) => {
                 profiles:user_id (full_name, email),
                 packages:package_id (title)
             `)
-            .order('created_at', { ascending: false });
+            .order('created_at', { ascending: false })
+            .range(offset, rangeEnd);
 
         if (error) throw error;
         res.json(data);
     } catch (error: any) {
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: 'Internal server error' });
     }
 });
 
@@ -85,50 +88,71 @@ router.put('/bookings/:id', async (req, res) => {
         if (error) throw error;
         res.json(data);
     } catch (error: any) {
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: 'Internal server error' });
     }
 });
 
 // GET /api/admin/users - List all users
 router.get('/users', async (req, res) => {
     try {
+        const { offset, rangeEnd } = parsePagination(req);
         const { data, error } = await supabase
             .from('profiles')
-            .select('*')
-            .order('created_at', { ascending: false });
+            .select('id, email, full_name, phone, role, avatar_url, created_at')
+            .order('created_at', { ascending: false })
+            .range(offset, rangeEnd);
 
         if (error) throw error;
         res.json(data);
     } catch (error: any) {
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: 'Internal server error' });
     }
 });
 
-// PUT /api/admin/users/:id - Update user role
+// PUT /api/admin/users/:id - Update user role and/or profile fields
 router.put('/users/:id', async (req, res) => {
     try {
         const { id } = req.params;
-        const { role } = req.body;
+        const { role, full_name, phone } = req.body ?? {};
 
-        if (!['admin', 'customer', 'agent'].includes(role)) {
-            return res.status(400).json({ error: 'Invalid role' });
+        const updates: Record<string, any> = {};
+        if (role !== undefined) {
+            if (!['admin', 'customer', 'agent'].includes(role)) {
+                return res.status(400).json({ error: 'Invalid role' });
+            }
+            updates.role = role;
+        }
+        if (full_name !== undefined) {
+            const cleaned = cleanString(full_name, 120);
+            if (!cleaned) return res.status(400).json({ error: 'Invalid full_name' });
+            updates.full_name = cleaned;
+        }
+        if (phone !== undefined) {
+            const cleaned = cleanString(phone, 30, false);
+            if (cleaned === null) return res.status(400).json({ error: 'Invalid phone' });
+            updates.phone = cleaned || null;
+        }
+        if (Object.keys(updates).length === 0) {
+            return res.status(400).json({ error: 'No editable fields provided' });
         }
 
-        // Update profile role
         const { data, error } = await supabase
             .from('profiles')
-            .update({ role })
+            .update(updates)
             .eq('id', id)
             .select()
             .single();
 
         if (error) throw error;
 
-        // Also try to update auth.users metadata if the service key has permission (usually yes)
+        // Keep auth metadata in sync when the role changed (best effort;
+        // profiles.role is the source of truth for authorization).
         try {
-            await supabase.auth.admin.updateUserById(id, {
-                user_metadata: { role }
-            });
+            if (updates.role) {
+                await supabase.auth.admin.updateUserById(id, {
+                    user_metadata: { role: updates.role }
+                });
+            }
         } catch (authError) {
             console.warn('Failed to update auth.users metadata:', authError);
             // Don't fail the request if just metadata update fails, as profile is source of truth for our API
@@ -136,7 +160,7 @@ router.put('/users/:id', async (req, res) => {
 
         res.json(data);
     } catch (error: any) {
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: 'Internal server error' });
     }
 });
 
@@ -153,7 +177,7 @@ router.get('/settings', async (req, res) => {
         const { paystack_secret_key, resend_api_key, ...safeSettings } = data ?? {};
         res.json(safeSettings);
     } catch (error: any) {
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: 'Internal server error' });
     }
 });
 
@@ -170,7 +194,15 @@ router.put('/settings', async (req, res) => {
         ];
         const updates: Record<string, any> = {};
         for (const field of allowedFields) {
-            if (req.body?.[field] !== undefined) updates[field] = req.body[field];
+            if (req.body?.[field] === undefined) continue;
+            const isBooleanField = ['maintenance_mode', 'allow_registration', 'require_email_verification'].includes(field);
+            const value = isBooleanField
+                ? cleanBoolean(req.body[field])
+                : cleanString(req.body[field], 500, false);
+            if (value === null) {
+                return res.status(400).json({ error: `Invalid value for ${field}` });
+            }
+            updates[field] = value;
         }
 
         const { data, error } = await supabase
@@ -183,7 +215,52 @@ router.put('/settings', async (req, res) => {
         if (error) throw error;
         res.json({ success: true, settings: data });
     } catch (error: any) {
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+// GET /api/admin/inquiries - Website leads (corporate/insurance/support)
+router.get('/inquiries', async (req, res) => {
+    try {
+        const { offset, rangeEnd } = parsePagination(req);
+        let query = supabase
+            .from('inquiries')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .range(offset, rangeEnd);
+        if (typeof req.query.status === 'string' && req.query.status) {
+            query = query.eq('status', req.query.status);
+        }
+        if (typeof req.query.type === 'string' && req.query.type) {
+            query = query.eq('type', req.query.type);
+        }
+        const { data, error } = await query;
+        if (error) throw error;
+        res.json(data);
+    } catch (error: any) {
+        console.error('Admin inquiries error:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+// PUT /api/admin/inquiries/:id - Update inquiry status
+router.put('/inquiries/:id', async (req, res) => {
+    try {
+        const { status } = req.body ?? {};
+        if (!['NEW', 'CONTACTED', 'CLOSED'].includes(status)) {
+            return res.status(400).json({ error: 'Invalid status' });
+        }
+        const { data, error } = await supabase
+            .from('inquiries')
+            .update({ status })
+            .eq('id', req.params.id)
+            .select()
+            .single();
+        if (error) throw error;
+        res.json(data);
+    } catch (error: any) {
+        console.error('Admin inquiry update error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 });
 

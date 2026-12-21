@@ -141,10 +141,12 @@ const Hotels = () => {
             });
 
             if (response.data.success) {
+                // Custom flight/hotel requests are reviewed and priced by
+                // our team first; payment opens after confirmation.
                 setBookingConfirmed(true);
                 setTimeout(() => {
-                    navigate(`/payment/${response.data.booking.id}`);
-                }, 2000);
+                    navigate('/my-bookings');
+                }, 3500);
             }
         } catch (error: any) {
             setBookingError(error.response?.data?.error || 'Failed to create booking. Please try again.');
@@ -262,7 +264,8 @@ const Hotels = () => {
             {showResults && (
                 <div className="container mx-auto px-4 py-16">
                     <div className="mb-8">
-                        <h2 className="font-heading text-3xl font-bold mb-2">Available Hotels</h2>
+                        <h2 className="font-heading text-3xl font-bold mb-2">Indicative Hotel Options</h2>
+                        <p className="text-slate-500 text-sm mb-4">Prices are indicative. Our team confirms live availability and the final rate before you pay.</p>
                         <p className="text-slate-600">Found {sampleHotels.length} hotels in {searchParams.location || 'your area'}</p>
                     </div>
 
@@ -522,9 +525,9 @@ const Hotels = () => {
                                 <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6 animate-bounce">
                                     <CheckCircle2 size={40} className="text-green-600" />
                                 </div>
-                                <h2 className="font-heading text-3xl font-bold mb-4 text-green-600">Reservation Created!</h2>
-                                <p className="text-slate-600 mb-2">Redirecting to payment...</p>
-                                <p className="text-sm text-slate-500">Please wait while we process your request</p>
+                                <h2 className="font-heading text-3xl font-bold mb-4 text-green-600">Request Received!</h2>
+                                <p className="text-slate-600 mb-2">Our team will confirm availability and the final price, then payment opens for this booking.</p>
+                                <p className="text-sm text-slate-500">Redirecting to your bookings...</p>
                             </div>
                         )}
                     </div>

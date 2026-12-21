@@ -23,7 +23,7 @@ const Login = () => {
             const response = await api.post('/auth/login', { email, password });
             const { session, user } = response.data;
 
-            login(session.access_token, user);
+            login(session.access_token, user, session.refresh_token);
             navigate('/dashboard');
         } catch (err: any) {
             console.error('Login error:', err);
