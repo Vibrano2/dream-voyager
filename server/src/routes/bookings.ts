@@ -3,6 +3,7 @@ import supabase from '../config/supabase.js';
 import { requireAuth } from '../middleware/auth.js';
 import { sendBookingConfirmation } from '../services/emailService.js';
 import { initializePayment, generatePaymentReference, ngnToKobo } from '../services/paystack.js';
+import { bookingPayableError } from '../services/bookingRules.js';
 
 const router = express.Router();
 
@@ -111,6 +112,17 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
     } = req.body;
 
     try {
+        const passengerCount = passengers === undefined ? 1 : Number(passengers);
+        if (!Number.isInteger(passengerCount) || passengerCount < 1 || passengerCount > 20) {
+            return res.status(400).json({ error: 'passengers must be an integer between 1 and 20' });
+        }
+        if (!['package', 'flight', 'hotel', 'consultation', 'custom'].includes(booking_type)) {
+            return res.status(400).json({ error: 'Invalid booking_type' });
+        }
+        if (travel_date && Number.isNaN(Date.parse(travel_date))) {
+            return res.status(400).json({ error: 'Invalid travel_date' });
+        }
+
         let basePrice = 0;
         let totalAmount = 0;
 
@@ -131,11 +143,20 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
             }
 
             basePrice = packageData.price;
-            totalAmount = basePrice * (passengers || 1);
-        } else if (custom_price || booking_type === 'consultation') {
+            totalAmount = basePrice * passengerCount;
+        } else if (custom_price !== undefined || booking_type === 'consultation') {
             // For flights or custom bookings without a package, or free consultations
-            basePrice = custom_price || 0;
-            totalAmount = basePrice * (passengers || 1);
+            // Custom prices are client-supplied estimates only. The booking
+            // stays PENDING and cannot be paid until an admin confirms it
+            // (see bookingRules.ts), at which point the price is reviewed.
+            basePrice = Number(custom_price) || 0;
+            if (booking_type !== 'consultation' && !(basePrice > 0)) {
+                return res.status(400).json({ error: 'custom_price must be a positive amount' });
+            }
+            if (basePrice < 0 || basePrice > 100_000_000) {
+                return res.status(400).json({ error: 'custom_price out of range' });
+            }
+            totalAmount = basePrice * passengerCount;
         } else {
             return res.status(400).json({ error: 'Either package_id or custom_price is required' });
         }
@@ -168,7 +189,7 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
                     booking_reference: bookingReference,
                     user_id: req.user.id,
                     package_id: package_id || null,
-                    passengers: passengers || 1,
+                    passengers: passengerCount,
                     travel_date,
                     total_amount: totalAmount,
                     currency: 'NGN',
@@ -225,7 +246,7 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
 router.put('/:id', requireAuth, async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
-        const updates = req.body;
+        const body = req.body ?? {};
 
         // Get existing booking
         const { data: existingBooking, error: fetchError } = await supabase
@@ -243,7 +264,25 @@ router.put('/:id', requireAuth, async (req: Request, res: Response) => {
             return res.status(403).json({ error: 'Access denied' });
         }
 
-        // Update booking
+        // Allowlist only. Owners may never touch status, total_amount,
+        // user_id, package_id or passengers (price-bearing fields);
+        // admins may additionally set status/travel_date.
+        const isAdmin = req.role === 'admin';
+        const allowedFields = isAdmin
+            ? ['special_requests', 'contact_email', 'contact_phone', 'passenger_details', 'travel_date', 'status']
+            : ['special_requests', 'contact_email', 'contact_phone', 'passenger_details'];
+        const updates: Record<string, any> = {};
+        for (const field of allowedFields) {
+            if (body[field] !== undefined) updates[field] = body[field];
+        }
+        if (updates.status !== undefined &&
+            !['PENDING', 'CONFIRMED', 'PAID', 'CANCELLED', 'COMPLETED'].includes(updates.status)) {
+            return res.status(400).json({ error: 'Invalid status' });
+        }
+        if (Object.keys(updates).length === 0) {
+            return res.status(400).json({ error: 'No editable fields provided' });
+        }
+
         const { data, error } = await supabase
             .from('bookings')
             .update(updates)
@@ -282,6 +321,10 @@ router.delete('/:id', requireAuth, async (req: Request, res: Response) => {
         // Check permissions
         if (req.role !== 'admin' && existingBooking.user_id !== req.user.id) {
             return res.status(403).json({ error: 'Access denied' });
+        }
+
+        if (req.role !== 'admin' && ['PAID', 'COMPLETED'].includes(existingBooking.status)) {
+            return res.status(400).json({ error: 'Paid or completed bookings cannot be cancelled online; contact support' });
         }
 
         // Update status to CANCELLED instead of deleting
@@ -330,9 +373,9 @@ router.post('/:id/payment', requireAuth, async (req: Request, res: Response) => 
             return res.status(403).json({ error: 'Access denied' });
         }
 
-        // Check if already paid
-        if (booking.status === 'PAID') {
-            return res.status(400).json({ error: 'Booking already paid' });
+        const payableError = bookingPayableError(booking);
+        if (payableError) {
+            return res.status(400).json({ error: payableError });
         }
 
         // Generate payment reference

@@ -7,13 +7,13 @@ import {
     deleteBlog,
     generateAIBlog
 } from '../controllers/blogController.js';
-import { requireAuth, requireRole } from '../middleware/auth.js';
+import { requireAuth, requireRole, optionalAuth } from '../middleware/auth.js';
 
 const router = express.Router();
 
 // Public routes
-router.get('/', getBlogs);
-router.get('/:id', getBlogById);
+router.get('/', optionalAuth, getBlogs);
+router.get('/:id', optionalAuth, getBlogById);
 
 // Admin routes
 router.post('/generate', requireAuth, requireRole(['admin']), generateAIBlog);

@@ -36,7 +36,7 @@ router.post('/', async (req: Request, res: Response) => {
         }
 
         // Get API key at runtime to ensure all .env files are loaded
-        const apiKey = process.env.OPENAI_API_KEY || process.env.VITE_OPENAI_KEY || '';
+        const apiKey = process.env.OPENAI_API_KEY || '';
 
         // Check if API key is configured
         if (!apiKey) {

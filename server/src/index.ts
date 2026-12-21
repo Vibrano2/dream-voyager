@@ -15,11 +15,9 @@ import { adminRouter } from './routes/admin.js';
 import blogsRouter from './routes/blogs.js';
 import { requireAuth, requireRole } from './middleware/auth.js';
 
-import path from 'path';
 
-dotenv.config();
-// Also try to load from client/.env in case the user put the key there
-dotenv.config({ path: path.join(process.cwd(), '../client/.env') });
+// NOTE: never load client/.env here. Anything in the client env is
+// browser-exposed by design; server secrets belong in server/.env only.
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -39,20 +37,22 @@ app.use(cors({
         // Allow requests with no origin (like mobile apps or curl requests)
         if (!origin) return callback(null, true);
 
-        if (allowedOrigins.indexOf(origin) !== -1 || !origin) {
+        if (allowedOrigins.indexOf(origin) !== -1) {
             callback(null, true);
         } else {
-            // Check if origin matches Vercel preview deployments
-            if (origin.endsWith('.vercel.app')) {
-                callback(null, true);
-            } else {
-                callback(new Error('Not allowed by CORS'));
-            }
+            // No wildcard for *.vercel.app: anyone can deploy there.
+            // Add a specific preview origin via CLIENT_URL if needed.
+            callback(null, false);
         }
     },
     credentials: true
 }));
-app.use(express.json());
+// Capture the raw body so the Paystack webhook can verify its HMAC
+// signature over exactly the bytes Paystack signed.
+app.use(express.json({
+    limit: '100kb',
+    verify: (req: any, _res, buf) => { req.rawBody = buf; }
+}));
 
 // DDoS / Bot Protection: Rate Limiting
 const limiter = rateLimit({

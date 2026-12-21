@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Save, Mail, DollarSign, Globe, Shield } from 'lucide-react';
+import { Save, DollarSign, Globe, Shield } from 'lucide-react';
 import api from '../../../services/api';
 
 const AdminSettings = () => {
@@ -9,8 +9,6 @@ const AdminSettings = () => {
         supportEmail: 'support@dreamvoyager.com',
         currency: 'NGN',
         paystackPublicKey: '',
-        paystackSecretKey: '',
-        resendApiKey: '',
         maintenanceMode: false,
         allowRegistration: true,
         requireEmailVerification: true
@@ -33,8 +31,6 @@ const AdminSettings = () => {
                     supportEmail: res.data.support_email,
                     currency: res.data.currency,
                     paystackPublicKey: res.data.paystack_public_key || '',
-                    paystackSecretKey: res.data.paystack_secret_key || '',
-                    resendApiKey: res.data.resend_api_key || '',
                     maintenanceMode: res.data.maintenance_mode,
                     allowRegistration: res.data.allow_registration,
                     requireEmailVerification: res.data.require_email_verification
@@ -57,8 +53,6 @@ const AdminSettings = () => {
                 support_email: settings.supportEmail,
                 currency: settings.currency,
                 paystack_public_key: settings.paystackPublicKey,
-                paystack_secret_key: settings.paystackSecretKey,
-                resend_api_key: settings.resendApiKey,
                 maintenance_mode: settings.maintenanceMode,
                 allow_registration: settings.allowRegistration,
                 require_email_verification: settings.requireEmailVerification
@@ -151,36 +145,6 @@ const AdminSettings = () => {
                                 className="w-full px-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                             />
                         </div>
-                        <div>
-                            <label className="block text-sm font-semibold text-slate-700 mb-2">Secret Key</label>
-                            <input
-                                type="password"
-                                value={settings.paystackSecretKey}
-                                onChange={(e) => setSettings({ ...settings, paystackSecretKey: e.target.value })}
-                                placeholder="sk_live_..."
-                                className="w-full px-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                            />
-                        </div>
-                    </div>
-                </div>
-
-                {/* Email Settings */}
-                <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-6">
-                    <div className="flex items-center gap-3 mb-6">
-                        <div className="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center">
-                            <Mail className="text-purple-600" size={20} />
-                        </div>
-                        <h3 className="text-lg font-bold text-slate-800">Email Service (Resend)</h3>
-                    </div>
-                    <div>
-                        <label className="block text-sm font-semibold text-slate-700 mb-2">Resend API Key</label>
-                        <input
-                            type="password"
-                            value={settings.resendApiKey}
-                            onChange={(e) => setSettings({ ...settings, resendApiKey: e.target.value })}
-                            placeholder="re_..."
-                            className="w-full px-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        />
                     </div>
                 </div>
 

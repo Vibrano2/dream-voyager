@@ -10,8 +10,8 @@ export const getBlogs = async (req: Request, res: Response) => {
 
         let query = supabase.from('blogs').select('*');
 
-        // If not requesting hidden (admin view), only show published blogs
-        if (show_hidden !== 'true') {
+        // Hidden/unpublished posts are admin-only, whatever the query says
+        if (!(show_hidden === 'true' && req.role === 'admin')) {
             query = query.eq('published', true);
         }
 
@@ -40,7 +40,7 @@ export const getBlogById = async (req: Request, res: Response) => {
             .eq('id', id)
             .single();
 
-        if (error || !blog) {
+        if (error || !blog || (!blog.published && req.role !== 'admin')) {
             return res.status(404).json({ error: 'Blog post not found' });
         }
 
@@ -163,7 +163,7 @@ export const generateAIBlog = async (req: Request, res: Response) => {
             return res.status(400).json({ error: 'Topic is required' });
         }
 
-        const apiKey = process.env.OPENAI_API_KEY || process.env.VITE_OPENAI_KEY || '';
+        const apiKey = process.env.OPENAI_API_KEY || '';
 
         // If no real API key is provided, return a highly realistic mock blog post!
         if (!apiKey || apiKey === 'your_openai_api_key_here') {

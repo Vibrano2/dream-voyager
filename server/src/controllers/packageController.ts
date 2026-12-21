@@ -11,8 +11,8 @@ export const getPackages = async (req: Request, res: Response) => {
             .from('packages')
             .select('*');
 
-        // Only filter by availability if we are NOT asking to show hidden (Admin)
-        if (show_hidden !== 'true') {
+        // Hidden/unavailable packages are admin-only, whatever the query says
+        if (!(show_hidden === 'true' && req.role === 'admin')) {
             query = query.eq('available', true);
         }
 
@@ -49,7 +49,7 @@ export const getPackageById = async (req: Request, res: Response) => {
             .eq('id', id)
             .single();
 
-        if (error || !package_data) {
+        if (error || !package_data || (!package_data.available && req.role !== 'admin')) {
             return res.status(404).json({ error: 'Package not found' });
         }
 

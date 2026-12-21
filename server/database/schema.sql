@@ -18,6 +18,22 @@ CREATE TABLE IF NOT EXISTS profiles (
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
+-- Admin check without RLS recursion (SECURITY DEFINER bypasses RLS internally)
+CREATE OR REPLACE FUNCTION public.is_admin()
+RETURNS BOOLEAN
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+STABLE
+AS $$
+    SELECT EXISTS (
+        SELECT 1 FROM public.profiles
+        WHERE id = auth.uid() AND role = 'admin'
+    );
+$$;
+REVOKE ALL ON FUNCTION public.is_admin() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.is_admin() TO authenticated, anon;
+
 -- RLS Policies for profiles
 ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
 
@@ -27,19 +43,27 @@ CREATE POLICY "Users can view their own profile"
     ON profiles FOR SELECT
     USING (auth.uid() = id);
 
+DROP POLICY IF EXISTS "Users can create their own customer profile" ON profiles;
+CREATE POLICY "Users can create their own customer profile"
+    ON profiles FOR INSERT
+    WITH CHECK (auth.uid() = id AND role = 'customer');
+
 DROP POLICY IF EXISTS "Users can update their own profile" ON profiles;
 CREATE POLICY "Users can update their own profile"
     ON profiles FOR UPDATE
-    USING (auth.uid() = id);
+    USING (auth.uid() = id)
+    WITH CHECK (auth.uid() = id);
+
+-- Column grants are the real enforcement: authenticated users cannot update
+-- role/email/id at all, so self-promotion to admin is impossible via the API.
+REVOKE UPDATE ON profiles FROM authenticated, anon;
+GRANT UPDATE (full_name, phone, avatar_url) ON profiles TO authenticated;
 
 DROP POLICY IF EXISTS "Admins can view all profiles" ON profiles;
 CREATE POLICY "Admins can view all profiles"
     ON profiles FOR SELECT
     USING (
-        EXISTS (
-            SELECT 1 FROM profiles
-            WHERE id = auth.uid() AND role = 'admin'
-        )
+        public.is_admin()
     );
 
 -- =====================================================
@@ -76,12 +100,8 @@ CREATE POLICY "Anyone can view available packages"
 DROP POLICY IF EXISTS "Admins can manage packages" ON packages;
 CREATE POLICY "Admins can manage packages"
     ON packages FOR ALL
-    USING (
-        EXISTS (
-            SELECT 1 FROM profiles
-            WHERE id = auth.uid() AND role = 'admin'
-        )
-    );
+    USING (public.is_admin())
+    WITH CHECK (public.is_admin());
 
 -- =====================================================
 -- 3. BOOKINGS TABLE (Customer Bookings)
@@ -100,6 +120,7 @@ CREATE TABLE IF NOT EXISTS bookings (
     passenger_details JSONB DEFAULT '[]'::jsonb,
     contact_email TEXT,
     contact_phone TEXT,
+    booking_type TEXT NOT NULL DEFAULT 'package',
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
@@ -117,30 +138,25 @@ CREATE POLICY "Users can view their own bookings"
     ON bookings FOR SELECT
     USING (auth.uid() = user_id);
 
-DROP POLICY IF EXISTS "Users can create their own bookings" ON bookings;
-CREATE POLICY "Users can create their own bookings"
-    ON bookings FOR INSERT
-    WITH CHECK (auth.uid() = user_id);
+-- No client INSERT policy: bookings are created only by the API (service
+-- role), which prices them server-side. Direct inserts could forge
+-- status='PAID' / total_amount=0 rows.
+REVOKE INSERT, UPDATE, DELETE ON bookings FROM authenticated, anon;
+REVOKE INSERT, UPDATE, DELETE ON payments FROM authenticated, anon;
+REVOKE INSERT, UPDATE, DELETE ON deliveries FROM authenticated, anon;
 
 DROP POLICY IF EXISTS "Admins can view all bookings" ON bookings;
 CREATE POLICY "Admins can view all bookings"
     ON bookings FOR SELECT
     USING (
-        EXISTS (
-            SELECT 1 FROM profiles
-            WHERE id = auth.uid() AND role = 'admin'
-        )
+        public.is_admin()
     );
 
 DROP POLICY IF EXISTS "Admins can update all bookings" ON bookings;
 CREATE POLICY "Admins can update all bookings"
     ON bookings FOR UPDATE
-    USING (
-        EXISTS (
-            SELECT 1 FROM profiles
-            WHERE id = auth.uid() AND role = 'admin'
-        )
-    );
+    USING (public.is_admin())
+    WITH CHECK (public.is_admin());
 
 -- =====================================================
 -- 4. PAYMENTS TABLE (Payment Records)
@@ -177,10 +193,7 @@ DROP POLICY IF EXISTS "Admins can view all payments" ON payments;
 CREATE POLICY "Admins can view all payments"
     ON payments FOR SELECT
     USING (
-        EXISTS (
-            SELECT 1 FROM profiles
-            WHERE id = auth.uid() AND role = 'admin'
-        )
+        public.is_admin()
     );
 
 -- =====================================================
@@ -266,6 +279,51 @@ DROP POLICY IF EXISTS "Users can view their own deliveries" ON deliveries;
 CREATE POLICY "Users can view their own deliveries"
     ON deliveries FOR SELECT
     USING (auth.uid() = user_id);
+
+-- =====================================================
+-- 8. BLOGS TABLE
+-- =====================================================
+CREATE TABLE IF NOT EXISTS blogs (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    title TEXT NOT NULL,
+    content TEXT,
+    author TEXT,
+    image_url TEXT,
+    tags TEXT[] DEFAULT '{}',
+    published BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+ALTER TABLE blogs ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Anyone can view published blogs" ON blogs;
+CREATE POLICY "Anyone can view published blogs"
+    ON blogs FOR SELECT
+    USING (published = TRUE);
+DROP POLICY IF EXISTS "Admins can manage blogs" ON blogs;
+CREATE POLICY "Admins can manage blogs"
+    ON blogs FOR ALL
+    USING (public.is_admin())
+    WITH CHECK (public.is_admin());
+
+-- =====================================================
+-- 9. SETTINGS TABLE (no secret columns — secrets live in env only)
+-- =====================================================
+CREATE TABLE IF NOT EXISTS settings (
+    id INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+    site_name TEXT DEFAULT 'Dream Voyager',
+    site_email TEXT,
+    support_email TEXT,
+    currency TEXT DEFAULT 'NGN',
+    paystack_public_key TEXT,
+    maintenance_mode BOOLEAN DEFAULT FALSE,
+    allow_registration BOOLEAN DEFAULT TRUE,
+    require_email_verification BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+INSERT INTO settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
+ALTER TABLE settings ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON settings FROM authenticated, anon;
 
 -- Success message
 DO $$

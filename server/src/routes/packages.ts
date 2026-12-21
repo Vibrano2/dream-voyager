@@ -1,5 +1,5 @@
 import express from 'express';
-import { requireAuth, requireRole } from '../middleware/auth.js';
+import { requireAuth, requireRole, optionalAuth } from '../middleware/auth.js';
 import {
     getPackages,
     getPackageById,
@@ -10,8 +10,8 @@ import {
 
 const router = express.Router();
 
-router.get('/', getPackages);
-router.get('/:id', getPackageById);
+router.get('/', optionalAuth, getPackages);
+router.get('/:id', optionalAuth, getPackageById);
 
 // Admin Routes
 router.post('/', requireAuth, requireRole(['admin']), createPackage);

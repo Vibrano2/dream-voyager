@@ -26,7 +26,7 @@ router.get('/stats', async (req, res) => {
         const { data: payments, error: paymentsError } = await supabase
             .from('payments')
             .select('amount')
-            .eq('status', 'success');
+            .eq('status', 'SUCCESS');
 
         if (bookingsError || usersError || packagesError || paymentsError) {
             throw new Error('Error fetching stats');
@@ -70,7 +70,10 @@ router.get('/bookings', async (req, res) => {
 router.put('/bookings/:id', async (req, res) => {
     try {
         const { id } = req.params;
-        const { status } = req.body;
+        const { status } = req.body ?? {};
+        if (!['PENDING', 'CONFIRMED', 'PAID', 'CANCELLED', 'COMPLETED'].includes(status)) {
+            return res.status(400).json({ error: 'Invalid status' });
+        }
 
         const { data, error } = await supabase
             .from('bookings')
@@ -146,7 +149,9 @@ router.get('/settings', async (req, res) => {
             .single();
 
         if (error) throw error;
-        res.json(data);
+        // Never return secret values, even to admins. Secrets live in env only.
+        const { paystack_secret_key, resend_api_key, ...safeSettings } = data ?? {};
+        res.json(safeSettings);
     } catch (error: any) {
         res.status(500).json({ error: error.message });
     }
@@ -155,13 +160,18 @@ router.get('/settings', async (req, res) => {
 // PUT /api/admin/settings - Update global settings
 router.put('/settings', async (req, res) => {
     try {
-        // We assume ID is always 1 (constraint in DB)
-        const updates = req.body;
-
-        // Remove id if present to allow update
-        delete updates.id;
-        delete updates.created_at;
-        delete updates.updated_at;
+        // Allowlist only. Secret keys (paystack_secret_key, resend_api_key)
+        // are deliberately NOT storable here — they belong in env vars and
+        // must never be persisted in the DB or returned to a browser.
+        const allowedFields = [
+            'site_name', 'site_email', 'support_email', 'currency',
+            'paystack_public_key', 'maintenance_mode', 'allow_registration',
+            'require_email_verification'
+        ];
+        const updates: Record<string, any> = {};
+        for (const field of allowedFields) {
+            if (req.body?.[field] !== undefined) updates[field] = req.body[field];
+        }
 
         const { data, error } = await supabase
             .from('settings')

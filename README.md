@@ -66,7 +66,9 @@ Create a `.env` file in the `client` directory with the following variables:
 VITE_API_URL=http://localhost:5000/api
 VITE_SUPABASE_URL=your_supabase_url
 VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
-VITE_OPENAI_KEY=your_openai_api_key_here
+# NEVER put secret keys (OpenAI, Paystack secret, service role) in the client
+# .env — anything prefixed VITE_ is shipped to browsers. Server secrets go
+# in server/.env only.
 ```
 Run the client:
 ```bash

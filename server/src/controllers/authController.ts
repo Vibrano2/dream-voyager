@@ -1,25 +1,31 @@
 import { Request, Response } from 'express';
-import { createClient } from '@supabase/supabase-js';
-import supabase from '../config/supabase.js';
+import supabase, { createAuthClient, createUserClient } from '../config/supabase.js';
+
+// Roles are NEVER taken from the client or from user_metadata (both are
+// user-controlled). New accounts are always 'customer'; admins are promoted
+// out of band (SQL / setAdmin script) by someone with service-role access.
+const DEFAULT_ROLE = 'customer';
 
 // @desc    Register a new user
 export const signup = async (req: Request, res: Response) => {
-    const { email, password, fullName, phone, role = 'customer' } = req.body;
+    const { email, password, fullName, phone } = req.body ?? {};
 
     if (!email || !password || !fullName) {
         return res.status(400).json({ error: 'Please provide email, password, and full name' });
     }
+    if (typeof password !== 'string' || password.length < 8) {
+        return res.status(400).json({ error: 'Password must be at least 8 characters' });
+    }
 
     try {
-        // 1. Create user in Supabase Auth
-        const { data: authData, error: authError } = await supabase.auth.signUp({
+        // 1. Create user in Supabase Auth (isolated anon client, not service role)
+        const { data: authData, error: authError } = await createAuthClient().auth.signUp({
             email,
             password,
             options: {
                 data: {
                     full_name: fullName,
-                    phone: phone,
-                    role: role
+                    phone: phone
                 }
             }
         });
@@ -32,18 +38,20 @@ export const signup = async (req: Request, res: Response) => {
             return res.status(400).json({ error: 'User creation failed' });
         }
 
-        // 2. Create profile in public.profiles table
+        // 2. Create profile in public.profiles table, always as customer.
+        //    Upsert-ignore so a retried signup does not fail on the PK.
         const { error: profileError } = await supabase
             .from('profiles')
-            .insert([
-                {
+            .upsert(
+                [{
                     id: authData.user.id,
                     email: email,
                     full_name: fullName,
                     phone: phone,
-                    role: role
-                }
-            ]);
+                    role: DEFAULT_ROLE
+                }],
+                { onConflict: 'id', ignoreDuplicates: true }
+            );
 
         if (profileError) {
             console.error('Profile creation failed:', profileError);
@@ -55,7 +63,7 @@ export const signup = async (req: Request, res: Response) => {
             user: {
                 id: authData.user.id,
                 email: authData.user.email,
-                role: role,
+                role: DEFAULT_ROLE,
                 full_name: fullName
             },
             session: authData.session
@@ -67,93 +75,63 @@ export const signup = async (req: Request, res: Response) => {
     }
 };
 
+// Fetch the caller's profile, creating a customer profile if missing
+// (e.g. first OAuth sign-in). Never derives role from user_metadata.
+const ensureProfile = async (token: string, user: any) => {
+    const userClient = createUserClient(token);
+
+    const { data: profile } = await userClient
+        .from('profiles')
+        .select('role, full_name, avatar_url, phone, email')
+        .eq('id', user.id)
+        .single();
+
+    if (profile) return profile;
+
+    const { data: newProfile, error: createError } = await userClient
+        .from('profiles')
+        .insert({
+            id: user.id,
+            email: user.email,
+            full_name: user.user_metadata?.full_name || user.email?.split('@')[0],
+            role: DEFAULT_ROLE
+        })
+        .select('role, full_name, avatar_url, phone, email')
+        .single();
+
+    if (createError) {
+        console.error('Failed to auto-create profile:', createError);
+        return null;
+    }
+    return newProfile;
+};
+
 // @desc    Authenticate user & get token
 export const login = async (req: Request, res: Response) => {
-    const { email, password } = req.body;
+    const { email, password } = req.body ?? {};
 
     if (!email || !password) {
         return res.status(400).json({ error: 'Please provide email and password' });
     }
 
     try {
-        const { data, error } = await supabase.auth.signInWithPassword({
+        const { data, error } = await createAuthClient().auth.signInWithPassword({
             email,
             password
         });
 
-        if (error) {
-            return res.status(401).json({ error: error.message });
+        if (error || !data.session) {
+            return res.status(401).json({ error: 'Invalid email or password' });
         }
 
-        // Use User Context for RLS compatibility
-        // Now that we have a session, we can act AS the user to read/write their own profile.
-        const token = data.session.access_token;
-        const supabaseUrl = process.env.SUPABASE_URL!;
-        const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_KEY!;
-
-        const userClient = createClient(
-            supabaseUrl,
-            supabaseAnonKey,
-            { global: { headers: { Authorization: `Bearer ${token}` } } }
-        );
-
-        // Fetch user profile to get the role
-        let { data: profile, error: profileError } = await userClient
-            .from('profiles')
-            .select('role, full_name, avatar_url')
-            .eq('id', data.user.id)
-            .single();
-
-        // Self-healing: Create profile if missing
-        if (!profile) {
-            const { data: newProfile, error: createError } = await userClient
-                .from('profiles')
-                .insert({
-                    id: data.user.id,
-                    email: data.user.email,
-                    // Use metadata or default
-                    full_name: data.user.user_metadata?.full_name || email.split('@')[0],
-                    role: data.user.user_metadata?.role || 'customer'
-                })
-                .select()
-                .single();
-
-            if (!createError && newProfile) {
-                profile = newProfile;
-            } else {
-                console.error('Failed to auto-create profile:', createError);
-            }
-        }
-
-        // Sync: If Auth Metadata says admin, but Profile doesn't, trust Auth and update Profile
-        if (data.user.user_metadata?.role === 'admin' && profile?.role !== 'admin') {
-            const { data: updatedProfile, error: syncError } = await userClient
-                .from('profiles')
-                .update({ role: 'admin' })
-                .eq('id', data.user.id)
-                .select()
-                .single();
-
-            if (!syncError && updatedProfile) {
-                profile = updatedProfile;
-            }
-        }
-
-        // SECURITY: Prioritize Database Profile Role over JWT Metadata
-        // We treat the database 'profiles' table as the single source of truth.
-        const effectiveRole = profile?.role || 'customer';
-
-        // Optional warning if they mismatch (for debugging)
-        if (data.user.user_metadata?.role === 'admin' && effectiveRole !== 'admin') {
-            console.warn(`[Login] Security Warning: User ${data.user.email} has 'admin' in metadata but '${effectiveRole}' in DB. Using DB role.`);
-        }
+        const profile = await ensureProfile(data.session.access_token, data.user);
+        const effectiveRole = profile?.role || DEFAULT_ROLE;
 
         res.json({
             message: 'Login successful',
             user: {
                 id: data.user.id,
                 email: data.user.email,
-                user_metadata: data.user.user_metadata, // Keep for reference if needed, but UI should favor 'role'
                 role: effectiveRole,
                 full_name: profile?.full_name || data.user.user_metadata?.full_name,
                 avatar_url: profile?.avatar_url
@@ -167,12 +145,14 @@ export const login = async (req: Request, res: Response) => {
     }
 };
 
-// @desc    Logout user
+// @desc    Logout user (revokes the caller's refresh token server-side)
 export const logout = async (req: Request, res: Response) => {
     try {
-        const token = req.headers.authorization?.split(' ')[1];
+        const token = req.headers.authorization?.startsWith('Bearer ')
+            ? req.headers.authorization.slice('Bearer '.length)
+            : undefined;
         if (token) {
-            const { error } = await supabase.auth.signOut();
+            await createUserClient(token).auth.signOut();
         }
         res.json({ message: 'Logged out successfully' });
     } catch (error) {
@@ -184,34 +164,18 @@ export const logout = async (req: Request, res: Response) => {
 export const getProfile = async (req: Request, res: Response) => {
     try {
         const user = req.user;
+        const token = req.headers.authorization?.slice('Bearer '.length) || '';
 
-        // Use User Context for RLS compatibility
-        const token = req.headers.authorization?.split(' ')[1];
-        const supabaseUrl = process.env.SUPABASE_URL!;
-        const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_KEY!;
-
-        const userClient = createClient(
-            supabaseUrl,
-            supabaseAnonKey,
-            { global: { headers: { Authorization: `Bearer ${token}` } } }
-        );
-
-        const { data: profile, error } = await userClient
-            .from('profiles')
-            .select('*')
-            .eq('id', user.id)
-            .single();
-
-        if (error) {
-            console.error('[Get Profile] Failed to fetch profile:', error);
+        const profile = await ensureProfile(token, user);
+        if (!profile) {
             return res.status(404).json({ error: 'Profile not found' });
         }
 
         res.json({
             user: {
+                ...profile,
                 id: user.id,
-                email: user.email,
-                ...profile
+                email: user.email
             }
         });
     } catch (error) {

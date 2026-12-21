@@ -1,6 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { createClient } from '@supabase/supabase-js';
-import supabase from '../config/supabase.js';
+import supabase, { createUserClient, supabaseConfigured } from '../config/supabase.js';
 
 // Extend Express Request interface to include user and role
 declare global {
@@ -8,16 +7,40 @@ declare global {
         interface Request {
             user?: any;
             role?: string;
+            rawBody?: Buffer;
         }
     }
 }
 
-// Middleware to check if user is authenticated
+const bearerToken = (req: Request): string | undefined =>
+    req.headers.authorization?.startsWith('Bearer ')
+        ? req.headers.authorization.slice('Bearer '.length)
+        : undefined;
+
+// Role comes from the profiles table (never from JWT/user metadata, which the
+// user can edit). Fail closed to 'customer' if the profile cannot be read.
+const loadRole = async (token: string, userId: string): Promise<string> => {
+    try {
+        const { data: profile } = await createUserClient(token)
+            .from('profiles')
+            .select('role')
+            .eq('id', userId)
+            .single();
+        return profile?.role || 'customer';
+    } catch {
+        return 'customer';
+    }
+};
+
+// Middleware to check if user is authenticated. Also populates req.role.
 export const requireAuth = async (req: Request, res: Response, next: NextFunction) => {
-    const token = req.headers.authorization?.split(' ')[1];
+    const token = bearerToken(req);
 
     if (!token) {
         return res.status(401).json({ error: 'No token provided' });
+    }
+    if (!supabaseConfigured) {
+        return res.status(500).json({ error: 'Server misconfiguration' });
     }
 
     const { data: { user }, error } = await supabase.auth.getUser(token);
@@ -27,54 +50,37 @@ export const requireAuth = async (req: Request, res: Response, next: NextFunctio
     }
 
     req.user = user;
+    req.role = await loadRole(token, user.id);
     next();
 };
 
-// Middleware to check specific roles
+// Like requireAuth, but anonymous requests pass through (req.user unset).
+// Used on public endpoints that reveal more to admins.
+export const optionalAuth = async (req: Request, res: Response, next: NextFunction) => {
+    const token = bearerToken(req);
+    if (token && supabaseConfigured) {
+        const { data: { user }, error } = await supabase.auth.getUser(token);
+        if (!error && user) {
+            req.user = user;
+            req.role = await loadRole(token, user.id);
+        }
+    }
+    next();
+};
+
+// Middleware to check specific roles (run after requireAuth)
 export const requireRole = (allowedRoles: string[]) => {
     return async (req: Request, res: Response, next: NextFunction) => {
         if (!req.user) {
             return res.status(401).json({ error: 'User not authenticated' });
         }
 
-        // Use User Context for RLS (Fixes Service Key missing issue on Prod)
-        // We create a new client that "acts as" the user making the request.
-        const token = req.headers.authorization?.split(' ')[1];
-
-        const supabaseUrl = process.env.SUPABASE_URL;
-        const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_KEY;
-
-        if (!supabaseUrl || !supabaseAnonKey) {
-            console.error('[Auth Middleware] CRITICAL: Missing Supabase Env Vars');
-            return res.status(500).json({ error: 'Server misconfiguration: Missing API Keys' });
-        }
-
-        const userClient = createClient(
-            supabaseUrl,
-            supabaseAnonKey,
-            { global: { headers: { Authorization: `Bearer ${token}` } } }
-        );
-
-        const { data: profile, error } = await userClient
-            .from('profiles')
-            .select('role')
-            .eq('id', req.user.id)
-            .single();
-
-        if (error || !profile) {
-            console.error('[Auth Middleware] Profile lookup failed:', error);
-            return res.status(403).json({ error: 'Access denied: Profile not found' });
-        }
-
-        const userRole = profile.role || 'customer';
+        const userRole = req.role || 'customer';
 
         if (!allowedRoles.includes(userRole)) {
-            console.warn(`[Auth Middleware] Access denied. User ${req.user.id} has role '${userRole}', required: ${allowedRoles.join(', ')}`);
             return res.status(403).json({ error: 'Access denied: Insufficient permissions' });
         }
 
-        // Attach verified role to request
-        req.role = userRole;
         next();
     };
 };
