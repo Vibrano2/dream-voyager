@@ -116,7 +116,7 @@ app.use('/api/admin', adminRouter);
 app.use('/api/blogs', blogsRouter);
 app.use('/api/inquiries', inquiriesRouter);
 
-app.get('/', (req: Request, res: Response) => {
+app.get(['/', '/api', '/api/'], (req: Request, res: Response) => {
     res.json({ message: 'Dream Voyager API is secure and running' });
 });
 
