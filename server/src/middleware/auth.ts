@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { queryOne, dbConfigured } from '../config/db.js';
 import { verifyAccessToken } from '../services/tokens.js';
+import { loadScopes, hasAnyScope, AdminScope } from '../services/adminScopes.js';
 
 // Extend Express Request interface to include user and role
 declare global {
@@ -8,6 +9,7 @@ declare global {
         interface Request {
             user?: any;
             role?: string;
+            scopes?: AdminScope[];
             rawBody?: Buffer;
         }
     }
@@ -37,6 +39,8 @@ const authenticate = async (req: Request): Promise<'ok' | 'no-token' | 'invalid'
 
     req.user = user;
     req.role = user.role || 'customer';
+    // Scopes from DB per request, never JWT claims: revocation is instant.
+    req.scopes = await loadScopes(user.id, user.role || 'customer');
     return 'ok';
 };
 
@@ -78,6 +82,21 @@ export const requireRole = (allowedRoles: string[]) => {
             return res.status(403).json({ error: 'Access denied: Insufficient permissions' });
         }
 
+        next();
+    };
+};
+
+// Scope gate for admin endpoints (run after requireAuth). 'super'
+// passes everything. No scopes listed = super only (deny by default
+// for unmapped admin routes).
+export const requireScope = (...required: AdminScope[]) => {
+    return async (req: Request, res: Response, next: NextFunction) => {
+        if (!req.user) {
+            return res.status(401).json({ error: 'User not authenticated' });
+        }
+        if (req.role !== 'admin' || !hasAnyScope(req.scopes, required.length ? required : ['super'])) {
+            return res.status(403).json({ error: 'Access denied: Insufficient permissions' });
+        }
         next();
     };
 };

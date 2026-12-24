@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react';
 import { DollarSign, ShoppingBag, Users as UsersIcon, Activity } from 'lucide-react';
 import api from '../../../services/api';
+import { useAuth, hasAdminScope } from '../../auth/context/AuthContext';
 
 const AdminDashboard = () => {
+    const { user } = useAuth();
     const [stats, setStats] = useState({
         totalBookings: 0,
         totalUsers: 0,
@@ -22,8 +24,10 @@ const AdminDashboard = () => {
             if (res.data.stats) {
                 setStats(res.data.stats);
             }
-            const bookingsRes = await api.get('/admin/bookings', { params: { limit: 5 } });
-            setRecentBookings(Array.isArray(bookingsRes.data) ? bookingsRes.data : []);
+            if (hasAdminScope(user, 'bookings')) {
+                const bookingsRes = await api.get('/admin/bookings', { params: { limit: 5 } });
+                setRecentBookings(Array.isArray(bookingsRes.data) ? bookingsRes.data : []);
+            }
         } catch (error) {
             console.error('Failed to fetch admin stats', error);
             // Dont fail completely, just show zeros or partial data if possible
@@ -35,7 +39,7 @@ const AdminDashboard = () => {
     if (loading) return <div>Loading stats...</div>;
 
     const cards = [
-        { label: 'Total Revenue', value: `₦${stats.totalRevenue.toLocaleString()}`, icon: DollarSign, color: 'bg-green-100 text-green-600' },
+        { label: 'Total Revenue', value: stats.totalRevenue === null || stats.totalRevenue === undefined ? '—' : `₦${stats.totalRevenue.toLocaleString()}`, icon: DollarSign, color: 'bg-green-100 text-green-600' },
         { label: 'Total Bookings', value: stats.totalBookings, icon: ShoppingBag, color: 'bg-blue-100 text-blue-600' },
         { label: 'Active Packages', value: stats.activePackages, icon: Activity, color: 'bg-indigo-100 text-indigo-600' },
         { label: 'Total Users', value: stats.totalUsers, icon: UsersIcon, color: 'bg-orange-100 text-orange-600' },

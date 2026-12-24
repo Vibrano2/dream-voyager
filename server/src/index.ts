@@ -14,7 +14,7 @@ import { deliveriesRouter } from './routes/deliveries.js';
 import { adminRouter } from './routes/admin.js';
 import blogsRouter from './routes/blogs.js';
 import inquiriesRouter from './routes/inquiries.js';
-import { requireAuth, requireRole } from './middleware/auth.js';
+import { requireAuth, requireScope } from './middleware/auth.js';
 
 
 // NOTE: never load client/.env here. Anything in the client env is
@@ -121,7 +121,7 @@ app.get(['/', '/api', '/api/'], (req: Request, res: Response) => {
 });
 
 // Example protected route for testing
-app.get('/api/admin-dashboard', requireAuth, requireRole(['admin']), (req: Request, res: Response) => {
+app.get('/api/admin-dashboard', requireAuth, requireScope('super'), (req: Request, res: Response) => {
     res.json({ message: 'Welcome to the Admin Dashboard' });
 });
 

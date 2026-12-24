@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { hasScope } from '../services/adminScopes.js';
 import crypto from 'crypto';
 import OpenAI from 'openai';
 import { query, queryOne, execute, normalizeRow, normalizeRows, buildUpdate, buildInsert } from '../config/db.js';
@@ -37,7 +38,7 @@ const sanitizeBlog = (body: any): Record<string, any> | null => {
 export const getBlogs = async (req: Request, res: Response) => {
     try {
         const { show_hidden } = req.query;
-        const where = (show_hidden === 'true' && req.role === 'admin')
+        const where = (show_hidden === 'true' && hasScope(req.scopes, 'catalogue'))
             ? '' : 'WHERE published = 1';
         const { limit, offset } = parsePagination(req);
         const blogs = await query(
@@ -54,7 +55,7 @@ export const getBlogs = async (req: Request, res: Response) => {
 export const getBlogById = async (req: Request, res: Response) => {
     try {
         const blog = await queryOne('SELECT * FROM blogs WHERE id = ? LIMIT 1', [req.params.id]);
-        if (!blog || (!blog.published && req.role !== 'admin')) {
+        if (!blog || (!blog.published && !hasScope(req.scopes, 'catalogue'))) {
             return res.status(404).json({ error: 'Blog post not found' });
         }
         res.status(200).json({ blog: normalizeBlog(blog) });

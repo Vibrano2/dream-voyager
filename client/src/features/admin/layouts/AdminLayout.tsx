@@ -1,6 +1,6 @@
 import { Outlet, Link, useNavigate, useLocation, Navigate } from 'react-router-dom';
-import { LayoutDashboard, Package, Users, CalendarDays, LogOut, Settings, FileText, Inbox } from 'lucide-react';
-import { useAuth } from '../../auth/context/AuthContext';
+import { LayoutDashboard, Package, Users, CalendarDays, LogOut, Settings, FileText, Inbox, ShieldCheck, Lock } from 'lucide-react';
+import { useAuth, hasAdminScope } from '../../auth/context/AuthContext';
 
 const AdminLayout = () => {
     const { user, logout, loading } = useAuth();
@@ -34,15 +34,26 @@ const AdminLayout = () => {
         navigate('/');
     };
 
-    const navItems = [
-        { icon: LayoutDashboard, label: 'Dashboard', path: '/admin' },
-        { icon: CalendarDays, label: 'Bookings', path: '/admin/bookings' },
-        { icon: Package, label: 'Packages', path: '/admin/packages' },
-        { icon: Users, label: 'Users', path: '/admin/users' },
-        { icon: FileText, label: 'Blogs', path: '/admin/blogs' },
-        { icon: Inbox, label: 'Inquiries', path: '/admin/inquiries' },
-        { icon: Settings, label: 'Settings', path: '/admin/settings' },
+    // Each section names the scope it needs; the server enforces the
+    // same mapping on every API call. Nav only shows allowed sections.
+    const allNavItems = [
+        { icon: LayoutDashboard, label: 'Dashboard', path: '/admin', scopes: ['analytics', 'finance'] },
+        { icon: CalendarDays, label: 'Bookings', path: '/admin/bookings', scopes: ['bookings'] },
+        { icon: Package, label: 'Packages', path: '/admin/packages', scopes: ['catalogue'] },
+        { icon: Users, label: 'Users', path: '/admin/users', scopes: ['users'] },
+        { icon: FileText, label: 'Blogs', path: '/admin/blogs', scopes: ['catalogue'] },
+        { icon: Inbox, label: 'Inquiries', path: '/admin/inquiries', scopes: ['support'] },
+        { icon: ShieldCheck, label: 'Admins', path: '/admin/admins', scopes: ['super'] },
+        { icon: Settings, label: 'Settings', path: '/admin/settings', scopes: ['settings'] },
     ];
+    const navItems = allNavItems.filter((item) => hasAdminScope(user, ...item.scopes));
+    const currentSection = allNavItems.find((item) => item.path === location.pathname);
+    const sectionAllowed = !currentSection || hasAdminScope(user, ...currentSection.scopes);
+
+    // Landing on /admin without dashboard scope: go to first allowed section.
+    if (location.pathname === '/admin' && !sectionAllowed && navItems.length > 0) {
+        return <Navigate to={navItems[0].path} replace />;
+    }
 
     return (
         <div className="flex h-screen bg-slate-50">
@@ -107,7 +118,19 @@ const AdminLayout = () => {
                     </div>
                 </header>
                 <div className="p-6">
-                    <Outlet />
+                    {sectionAllowed ? (
+                        <Outlet />
+                    ) : (
+                        <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-10 text-center">
+                            <Lock className="mx-auto mb-4 text-slate-400" size={40} />
+                            <h3 className="font-bold text-lg text-slate-800 mb-2">No access to this section</h3>
+                            <p className="text-sm text-slate-500">
+                                Your admin scopes ({(user.scopes || []).join(', ') || 'none'}) don't
+                                include {currentSection?.label}. Ask a super admin to allocate it
+                                in Admin → Admins.
+                            </p>
+                        </div>
+                    )}
                 </div>
             </main>
         </div>

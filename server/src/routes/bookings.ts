@@ -2,6 +2,7 @@ import express, { Request, Response } from 'express';
 import crypto from 'crypto';
 import { queryOne, execute, buildUpdate, normalizeRow } from '../config/db.js';
 import { requireAuth } from '../middleware/auth.js';
+import { hasScope } from '../services/adminScopes.js';
 import { sendBookingConfirmation } from '../services/emailService.js';
 import { initializePayment, generatePaymentReference, ngnToKobo } from '../services/paystack.js';
 import { bookingPayableError } from '../services/bookingRules.js';
@@ -20,7 +21,7 @@ router.get('/', requireAuth, async (req: Request, res: Response) => {
     try {
         const { limit, offset } = parsePagination(req);
         const data = await listBookings(
-            req.role !== 'admin' ? req.user.id : null, limit, offset
+            !hasScope(req.scopes, 'bookings') ? req.user.id : null, limit, offset
         );
         res.json(data);
     } catch (error: any) {
@@ -36,7 +37,7 @@ router.get('/:id', requireAuth, async (req: Request, res: Response) => {
         if (!data) {
             return res.status(404).json({ error: 'Booking not found' });
         }
-        if (req.role !== 'admin' && data.user_id !== req.user.id) {
+        if (!hasScope(req.scopes, 'bookings') && data.user_id !== req.user.id) {
             return res.status(403).json({ error: 'Access denied' });
         }
         res.json(data);
@@ -191,14 +192,14 @@ router.put('/:id', requireAuth, async (req: Request, res: Response) => {
         if (!existingBooking) {
             return res.status(404).json({ error: 'Booking not found' });
         }
-        if (req.role !== 'admin' && existingBooking.user_id !== req.user.id) {
+        if (!hasScope(req.scopes, 'bookings') && existingBooking.user_id !== req.user.id) {
             return res.status(403).json({ error: 'Access denied' });
         }
 
         // Allowlist only. Owners may never touch status, total_amount,
         // user_id, package_id or passengers (price-bearing fields);
         // admins may additionally set status/travel_date.
-        const isAdmin = req.role === 'admin';
+        const isAdmin = hasScope(req.scopes, 'bookings');
         const allowedFields = isAdmin
             ? ['special_requests', 'contact_email', 'contact_phone', 'passenger_details', 'travel_date', 'status']
             : ['special_requests', 'contact_email', 'contact_phone', 'passenger_details'];
@@ -244,10 +245,10 @@ router.delete('/:id', requireAuth, async (req: Request, res: Response) => {
         if (!existingBooking) {
             return res.status(404).json({ error: 'Booking not found' });
         }
-        if (req.role !== 'admin' && existingBooking.user_id !== req.user.id) {
+        if (!hasScope(req.scopes, 'bookings') && existingBooking.user_id !== req.user.id) {
             return res.status(403).json({ error: 'Access denied' });
         }
-        if (req.role !== 'admin' && ['PAID', 'COMPLETED'].includes(existingBooking.status)) {
+        if (!hasScope(req.scopes, 'bookings') && ['PAID', 'COMPLETED'].includes(existingBooking.status)) {
             return res.status(400).json({ error: 'Paid or completed bookings cannot be cancelled online; contact support' });
         }
 

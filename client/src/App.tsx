@@ -40,6 +40,7 @@ const AdminUsers = lazy(() => import('./features/admin/pages/Users'));
 const AdminBlogs = lazy(() => import('./features/admin/pages/Blogs'));
 const AdminSettings = lazy(() => import('./features/admin/pages/Settings'));
 const AdminInquiries = lazy(() => import('./features/admin/pages/Inquiries'));
+const AdminAdmins = lazy(() => import('./features/admin/pages/Admins'));
 const Support = lazy(() => import('./pages/Support'));
 const Insurance = lazy(() => import('./pages/Insurance'));
 const Privacy = lazy(() => import('./pages/legal/Privacy'));
@@ -76,6 +77,7 @@ function App() {
                   <Route path="blogs" element={<AdminBlogs />} />
                   <Route path="settings" element={<AdminSettings />} />
                   <Route path="inquiries" element={<AdminInquiries />} />
+                  <Route path="admins" element={<AdminAdmins />} />
                 </Route>
 
                 <Route path="/destinations" element={<Destinations />} />

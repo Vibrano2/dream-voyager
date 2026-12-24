@@ -1,5 +1,5 @@
 import express from 'express';
-import { requireAuth, requireRole, optionalAuth } from '../middleware/auth.js';
+import { requireAuth, requireScope, optionalAuth } from '../middleware/auth.js';
 import {
     getPackages,
     getPackageById,
@@ -14,8 +14,8 @@ router.get('/', optionalAuth, getPackages);
 router.get('/:id', optionalAuth, getPackageById);
 
 // Admin Routes
-router.post('/', requireAuth, requireRole(['admin']), createPackage);
-router.put('/:id', requireAuth, requireRole(['admin']), updatePackage);
-router.delete('/:id', requireAuth, requireRole(['admin']), deletePackage);
+router.post('/', requireAuth, requireScope('catalogue'), createPackage);
+router.put('/:id', requireAuth, requireScope('catalogue'), updatePackage);
+router.delete('/:id', requireAuth, requireScope('catalogue'), deletePackage);
 
 export default router;

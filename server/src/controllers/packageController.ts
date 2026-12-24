@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { hasScope } from '../services/adminScopes.js';
 import crypto from 'crypto';
 import { query, queryOne, execute, normalizeRow, normalizeRows, buildUpdate, buildInsert } from '../config/db.js';
 import { cleanString, cleanNumber, cleanBoolean, cleanStringArray, parsePagination } from '../utils/validate.js';
@@ -62,7 +63,7 @@ export const getPackages = async (req: Request, res: Response) => {
         const params: any[] = [];
 
         // Hidden/unavailable packages are admin-only, whatever the query says
-        if (!(show_hidden === 'true' && req.role === 'admin')) {
+        if (!(show_hidden === 'true' && hasScope(req.scopes, 'catalogue'))) {
             where.push('available = 1');
         }
         if (category) {
@@ -90,7 +91,7 @@ export const getPackages = async (req: Request, res: Response) => {
 export const getPackageById = async (req: Request, res: Response) => {
     try {
         const pkg = await queryOne('SELECT * FROM packages WHERE id = ? LIMIT 1', [req.params.id]);
-        if (!pkg || (!pkg.available && req.role !== 'admin')) {
+        if (!pkg || (!pkg.available && !hasScope(req.scopes, 'catalogue'))) {
             return res.status(404).json({ error: 'Package not found' });
         }
         res.status(200).json({ package: normalizePackage(pkg) });

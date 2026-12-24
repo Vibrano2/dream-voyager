@@ -18,6 +18,42 @@ UPDATE profiles SET role = 'admin' WHERE email = 'you@dreamvoyagerg.com';
 
 3. Log in at `https://dreamvoyagerg.com/admin/login`.
 
+## 🛡️ Multi-Admin Scoped Roles
+
+One person can hold several scopes. `profiles.role = 'admin'` is the
+coarse gate; rows in `admin_scopes` decide what that admin may do.
+Scopes are checked server-side on every request (loaded from the DB,
+never from the JWT), so revocation is instant. The admin UI only
+shows sections the signed-in admin's scopes allow.
+
+| Scope | Grants |
+|---|---|
+| `super` | Everything, incl. allocating/revoking other admins |
+| `support` | Inquiries inbox (Admin → Inquiries) |
+| `catalogue` | Packages + blogs, incl. hidden/unpublished |
+| `bookings` | View/manage all bookings + deliveries |
+| `finance` | Revenue on the dashboard |
+| `users` | User list + profile edits (cannot create/demote admins) |
+| `settings` | Site settings |
+| `analytics` | Dashboard stats, read-only (revenue hidden) |
+
+**Allocating:** Admin → Admins (super only) → enter the teammate's
+email + tick scopes → Allocate. They must sign up first with that
+email; there is no invite email. Edit scopes or Revoke (demotes to
+customer) from the same page. Guards: you cannot revoke yourself or
+remove the last super admin. Every allocation change is written to
+`audit_log`.
+
+**First super admin:** sign up, then promote via SQL (above) — an
+admin with no `admin_scopes` rows is treated as `super` until scopes
+are allocated, so the first admin is never locked out.
+
+**Deploying this feature to the live DB:** run
+`server/database/mysql/migrations/2026-12-24_admin_scopes.sql`
+(idempotent; grants existing admins `super`) in phpMyAdmin **before**
+uploading the new API build, then upload API + frontend and restart
+the Node app.
+
 ## 🌐 cPanel Deployment
 
 ### 1. Database
@@ -56,7 +92,8 @@ UPDATE profiles SET role = 'admin' WHERE email = 'you@dreamvoyagerg.com';
 - **Packages** (`/admin/packages`) - Manage travel packages
 - **Users** (`/admin/users`) - Manage users and roles
 - **Inquiries** (`/admin/inquiries`) - Website leads
-- **Settings** (`/admin/settings`) - System settings (no secrets; env only)
+- **Settings** (`/admin/settings`) - System settings
+- **Admins** (`/admin/admins`, super only) - Allocate scoped admin roles (no secrets; env only)
 
 ## 🔒 Security Notes
 

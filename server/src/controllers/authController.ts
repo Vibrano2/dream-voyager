@@ -15,6 +15,14 @@ import {
     DEFAULT_ROLE,
 } from '../services/authService.js';
 import { sendAuthEmail, emailConfigured } from '../services/emailService.js';
+import { loadScopes } from '../services/adminScopes.js';
+
+// Attach effective admin scopes so the client can render only the
+// sections this admin may use. Server enforcement stays authoritative.
+const withScopes = async (user: any) => ({
+    ...user,
+    scopes: await loadScopes(user.id, user.role || DEFAULT_ROLE),
+});
 
 const repo = mysqlAuthRepo;
 const clientUrl = () => (process.env.CLIENT_URL || 'https://dreamvoyagerg.com').replace(/\/$/, '');
@@ -67,6 +75,7 @@ export const signup = async (req: Request, res: Response) => {
                 email: user.email,
                 role: DEFAULT_ROLE,
                 full_name: user.full_name,
+                scopes: [],
             },
             session,
         });
@@ -87,7 +96,7 @@ export const login = async (req: Request, res: Response) => {
         const { user, session } = await loginUser(repo, email, password);
         res.json({
             message: 'Login successful',
-            user: publicUser(user),
+            user: await withScopes(publicUser(user)),
             session,
         });
     } catch (error: any) {
@@ -103,7 +112,7 @@ export const refresh = async (req: Request, res: Response) => {
     }
     try {
         const { user, session } = await refreshSession(repo, refreshToken);
-        res.json({ message: 'Token refreshed', user: publicUser(user), session });
+        res.json({ message: 'Token refreshed', user: await withScopes(publicUser(user)), session });
     } catch (error: any) {
         handleAuthError(res, error, 'Refresh');
     }
@@ -136,6 +145,7 @@ export const getProfile = async (req: Request, res: Response) => {
                 full_name: user.full_name,
                 phone: user.phone,
                 avatar_url: user.avatar_url,
+                scopes: req.scopes ?? [],
             },
         });
     } catch (error) {

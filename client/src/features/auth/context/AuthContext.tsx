@@ -7,6 +7,7 @@ interface User {
     email: string;
     full_name?: string;
     role?: 'admin' | 'customer' | 'agent';
+    scopes?: string[];
     phone?: string;
     avatar_url?: string;
 }
@@ -33,7 +34,9 @@ const normalizeUser = (userData: any): User | null => {
         phone: userData.phone || profile.phone,
         role: userData.role || profile.role,
         avatar_url: userData.avatar_url || profile.avatar_url,
-        full_name: userData.full_name || profile.full_name || profile.fullName
+        full_name: userData.full_name || profile.full_name || profile.fullName,
+        scopes: Array.isArray(userData.scopes) ? userData.scopes
+            : Array.isArray(profile.scopes) ? profile.scopes : []
     };
 };
 
@@ -138,3 +141,9 @@ export const useAuth = () => {
     }
     return context;
 };
+
+// Admin scope check for rendering only — the server enforces scopes
+// on every request regardless of what the UI shows. 'super' = all.
+export const hasAdminScope = (user: User | null, ...required: string[]): boolean =>
+    !!user && user.role === 'admin' &&
+    (user.scopes?.includes('super') || required.some((scope) => user.scopes?.includes(scope)));
