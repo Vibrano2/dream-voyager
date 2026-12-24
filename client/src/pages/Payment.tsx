@@ -139,7 +139,7 @@ const Payment = () => {
                             <div className="bg-slate-50 rounded-lg p-6">
                                 <div className="flex gap-4 mb-4">
                                     {booking.packages.image_url && (
-                                        <img
+                                        <img loading="lazy" decoding="async"
                                             src={booking.packages.image_url}
                                             alt={booking.packages.title}
                                             className="w-24 h-24 object-cover rounded-lg"

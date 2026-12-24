@@ -57,7 +57,7 @@ const Destinations = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                 {destinations.map((dest) => (
                     <div key={dest.id} className="group relative rounded-2xl overflow-hidden shadow-lg h-[400px] cursor-pointer">
-                        <img
+                        <img loading="lazy" decoding="async"
                             src={dest.image}
                             alt={dest.name}
                             className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"

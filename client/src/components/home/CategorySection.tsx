@@ -61,7 +61,7 @@ const PackageCard = ({ pkg }: PackageCardProps) => {
     return (
         <div onClick={handleCardClick} className="bg-white rounded-2xl shadow-lg overflow-hidden hover:shadow-2xl hover:-translate-y-2 transition-all duration-500 group cursor-pointer border border-slate-100/50 backdrop-blur-sm">
             <div className="relative h-56 overflow-hidden">
-                <img
+                <img decoding="async"
                     src={getResponsiveImageUrl(pkg.image, 600)}
                     srcSet={`
                         ${getResponsiveImageUrl(pkg.image, 400)} 400w,

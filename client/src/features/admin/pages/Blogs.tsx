@@ -41,7 +41,7 @@ const AdminBlogs = () => {
             setFormData({
                 title: blog.title,
                 content: blog.content,
-                author: blog.author,
+                author: blog.author || '',
                 image_url: blog.image_url || '',
                 tags: blog.tags ? blog.tags.join(', ') : '',
                 published: blog.published

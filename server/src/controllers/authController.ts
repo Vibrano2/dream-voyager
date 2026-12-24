@@ -16,6 +16,8 @@ import {
 } from '../services/authService.js';
 import { sendAuthEmail, emailConfigured } from '../services/emailService.js';
 import { loadScopes } from '../services/adminScopes.js';
+import { verifyTurnstile } from '../services/turnstile.js';
+import { logSuspiciousAuth } from '../services/securityLog.js';
 
 // Attach effective admin scopes so the client can render only the
 // sections this admin may use. Server enforcement stays authoritative.
@@ -57,6 +59,11 @@ export const signup = async (req: Request, res: Response) => {
     if (typeof password !== 'string' || password.length < 8 || password.length > 200) {
         return res.status(400).json({ error: 'Password must be at least 8 characters' });
     }
+    const turnstile = await verifyTurnstile(req.body?.turnstile_token, req.ip);
+    if (!turnstile.ok) {
+        logSuspiciousAuth({ event: 'signup_failed', email, ip: req.ip, reason: 'turnstile' });
+        return res.status(400).json({ error: 'Bot verification failed. Please try again.' });
+    }
 
     try {
         const { user, session } = await signupUser(repo, {
@@ -80,6 +87,7 @@ export const signup = async (req: Request, res: Response) => {
             session,
         });
     } catch (error: any) {
+        logSuspiciousAuth({ event: 'signup_failed', email, ip: req.ip, reason: error instanceof AuthError ? 'rejected' : 'error' });
         handleAuthError(res, error, 'Signup');
     }
 };
@@ -100,6 +108,7 @@ export const login = async (req: Request, res: Response) => {
             session,
         });
     } catch (error: any) {
+        logSuspiciousAuth({ event: 'login_failed', email, ip: req.ip, reason: error instanceof AuthError ? 'invalid-credentials' : 'error' });
         handleAuthError(res, error, 'Login');
     }
 };
@@ -164,6 +173,7 @@ export const verifyEmail = async (req: Request, res: Response) => {
         await verifyEmailWithToken(repo, token);
         res.json({ message: 'Email verified successfully' });
     } catch (error: any) {
+        logSuspiciousAuth({ event: 'email_verify_failed', ip: req.ip, reason: 'invalid-token' });
         handleAuthError(res, error, 'Verify email');
     }
 };
@@ -203,6 +213,7 @@ export const forgotPassword = async (req: Request, res: Response) => {
         }
         res.json({ message: 'If an account exists for that email, a reset link has been sent' });
     } catch (error) {
+        logSuspiciousAuth({ event: 'forgot_password_failed', email, ip: req.ip, reason: 'error' });
         console.error('Forgot password error:', error);
         res.status(500).json({ error: 'Internal server error' });
     }
@@ -221,6 +232,7 @@ export const resetPassword = async (req: Request, res: Response) => {
         await resetPasswordWithToken(repo, token, password);
         res.json({ message: 'Password updated successfully' });
     } catch (error: any) {
+        logSuspiciousAuth({ event: 'password_reset_failed', ip: req.ip, reason: 'invalid-token' });
         handleAuthError(res, error, 'Reset password');
     }
 };

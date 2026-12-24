@@ -114,6 +114,15 @@ CREATE TABLE IF NOT EXISTS bookings (
     contact_email VARCHAR(254) NULL,
     contact_phone VARCHAR(50) NULL,
     booking_type VARCHAR(30) NOT NULL DEFAULT 'package',
+    utm_source VARCHAR(255) NULL,
+    utm_medium VARCHAR(255) NULL,
+    utm_campaign VARCHAR(255) NULL,
+    utm_term VARCHAR(255) NULL,
+    utm_content VARCHAR(255) NULL,
+    landing_page VARCHAR(1024) NULL,
+    referrer VARCHAR(1024) NULL,
+    phone_marketing_consent TINYINT(1) NOT NULL DEFAULT 0,
+    consent_recorded_at DATETIME(3) NULL,
     created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
     INDEX idx_bookings_user_id (user_id),
@@ -218,6 +227,15 @@ CREATE TABLE IF NOT EXISTS inquiries (
     message TEXT NOT NULL,
     details JSON NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'NEW',
+    utm_source VARCHAR(255) NULL,
+    utm_medium VARCHAR(255) NULL,
+    utm_campaign VARCHAR(255) NULL,
+    utm_term VARCHAR(255) NULL,
+    utm_content VARCHAR(255) NULL,
+    landing_page VARCHAR(1024) NULL,
+    referrer VARCHAR(1024) NULL,
+    phone_marketing_consent TINYINT(1) NOT NULL DEFAULT 0,
+    consent_recorded_at DATETIME(3) NULL,
     created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
     INDEX idx_inquiries_status (status),
@@ -229,6 +247,15 @@ CREATE TABLE IF NOT EXISTS inquiries (
 CREATE TABLE IF NOT EXISTS newsletter_subscribers (
     id CHAR(36) NOT NULL PRIMARY KEY,
     email VARCHAR(254) NOT NULL UNIQUE,
+    utm_source VARCHAR(255) NULL,
+    utm_medium VARCHAR(255) NULL,
+    utm_campaign VARCHAR(255) NULL,
+    utm_term VARCHAR(255) NULL,
+    utm_content VARCHAR(255) NULL,
+    landing_page VARCHAR(1024) NULL,
+    referrer VARCHAR(1024) NULL,
+    unsubscribe_token_hash CHAR(64) NULL UNIQUE, -- SHA-256 of token; raw token only in email links
+    unsubscribed_at DATETIME(3) NULL, -- set by one-click unsubscribe; cleared on re-opt-in
     created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

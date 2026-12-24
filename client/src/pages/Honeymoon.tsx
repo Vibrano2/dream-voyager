@@ -102,7 +102,7 @@ const Honeymoon = () => {
             {/* Hero Section */}
             <div className="relative bg-gradient-to-br from-rose-900 via-pink-800 to-rose-900 text-white py-20 overflow-hidden">
                 <div className="absolute inset-0 opacity-20">
-                    <img
+                    <img loading="lazy" decoding="async"
                         src="https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&q=80&w=1920"
                         alt="Honeymoon"
                         className="w-full h-full object-cover"
@@ -210,7 +210,7 @@ const Honeymoon = () => {
                         filteredPackages.map((pkg) => (
                             <div key={pkg.id} className="bg-white rounded-2xl shadow-lg border border-slate-100 overflow-hidden hover:shadow-2xl transition-all duration-300 hover:-translate-y-2 group">
                                 <div className="relative h-64 overflow-hidden">
-                                    <img
+                                    <img loading="lazy" decoding="async"
                                         src={pkg.image}
                                         alt={pkg.title}
                                         className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"

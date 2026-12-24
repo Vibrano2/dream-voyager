@@ -162,7 +162,7 @@ const StudyVisa = () => {
             {/* Hero Section */}
             <div className="relative bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white py-20 overflow-hidden">
                 <div className="absolute inset-0 opacity-10">
-                    <img
+                    <img loading="lazy" decoding="async"
                         src="https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&q=80&w=1920"
                         alt="Study"
                         className="w-full h-full object-cover"
@@ -248,7 +248,7 @@ const StudyVisa = () => {
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                     {selectedDestination.universities.map((uni, idx) => (
                                         <div key={idx} className="flex items-center gap-4 p-4 bg-slate-50 rounded-xl border border-slate-100 hover:border-[#F49129] transition-colors">
-                                            <img src={uni.logo} alt={uni.name} className="w-16 h-16 rounded-xl object-cover" />
+                                            <img loading="lazy" decoding="async" src={uni.logo} alt={uni.name} className="w-16 h-16 rounded-xl object-cover" />
                                             <div className="flex-1">
                                                 <h4 className="font-bold text-lg">{uni.name}</h4>
                                                 <p className="text-sm text-slate-600">{uni.location}</p>

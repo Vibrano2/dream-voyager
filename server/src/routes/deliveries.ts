@@ -48,8 +48,8 @@ router.get('/download/:id', requireAuth, async (req: any, res) => {
         }
 
         await execute(
-            'UPDATE deliveries SET download_count = download_count + 1 WHERE id = ?',
-            [req.params.id]
+            'UPDATE deliveries SET download_count = download_count + 1 WHERE id = ? AND user_id = ?',
+            [req.params.id, req.user.id]
         );
 
         res.json({ downloadUrl: delivery.file_url });

@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { Building2, Calendar, Users, MapPin, ArrowRight, Search, Star, Wifi, Check, X, CheckCircle2, AlertCircle } from 'lucide-react';
 import api from '../services/api';
 import { useAuth } from '../features/auth/context/AuthContext';
+import PhoneConsent from '../components/common/PhoneConsent';
+import { getAttribution } from '../lib/attribution';
 
 interface Hotel {
     id: number;
@@ -80,6 +82,7 @@ const Hotels = () => {
     });
     const [bookingConfirmed, setBookingConfirmed] = useState(false);
     const [bookingError, setBookingError] = useState('');
+    const [phoneMarketingConsent, setPhoneMarketingConsent] = useState(false);
     const [isProcessing, setIsProcessing] = useState(false);
 
     const handleSearch = (e: React.FormEvent) => {
@@ -137,7 +140,9 @@ const Hotels = () => {
                 contact_email: bookingData.email,
                 contact_phone: bookingData.phone,
                 custom_price: calculateTotal(),
-                booking_type: 'hotel'
+                booking_type: 'hotel',
+                phone_marketing_consent: phoneMarketingConsent,
+                ...getAttribution()
             });
 
             if (response.data.success) {
@@ -159,7 +164,7 @@ const Hotels = () => {
             {/* Hero Section */}
             <div className="relative bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white py-20 overflow-hidden">
                 <div className="absolute inset-0 opacity-10">
-                    <img
+                    <img loading="lazy" decoding="async"
                         src="https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&q=80&w=1920"
                         alt="Hotel"
                         className="w-full h-full object-cover"
@@ -273,7 +278,7 @@ const Hotels = () => {
                         {sampleHotels.map((hotel) => (
                             <div key={hotel.id} className="bg-white rounded-2xl shadow-lg border border-slate-100 overflow-hidden hover:shadow-xl transition-all duration-300 hover:-translate-y-1 group">
                                 <div className="relative h-64 overflow-hidden">
-                                    <img
+                                    <img loading="lazy" decoding="async"
                                         src={hotel.image}
                                         alt={hotel.name}
                                         className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
@@ -474,6 +479,7 @@ const Hotels = () => {
                                                 placeholder="Early check-in, extra towels, etc."
                                             />
                                         </div>
+                                        <PhoneConsent id="hotel-phone-consent" checked={phoneMarketingConsent} onChange={setPhoneMarketingConsent} />
                                     </div>
 
                                     <div className="bg-slate-50 rounded-2xl p-6 mb-6">

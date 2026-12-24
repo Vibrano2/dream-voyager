@@ -54,7 +54,10 @@ const BlogDetail = () => {
         <div className="pt-24 pb-20 bg-gray-50 min-h-screen">
             {/* Hero Image */}
             <div className="w-full h-[40vh] md:h-[50vh] relative">
-                <img 
+                <img decoding="async"
+                   
+                    width={1600}
+                    height={900}
                     src={blog.image_url || 'https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&fit=crop&q=80'} 
                     alt={blog.title}
                     className="w-full h-full object-cover"
@@ -62,7 +65,16 @@ const BlogDetail = () => {
                 <div className="absolute inset-0 bg-gradient-to-t from-gray-900/80 to-transparent"></div>
                 <div className="absolute inset-0 flex items-end pb-12">
                     <div className="max-w-4xl mx-auto px-4 sm:px-6 w-full text-white">
-                        <Link to="/blog" className="inline-flex items-center gap-2 text-white/80 hover:text-white transition-colors mb-6 font-medium bg-white/10 backdrop-blur-sm px-4 py-2 rounded-full text-sm">
+                        <nav aria-label="Breadcrumb" className="mb-4 text-sm text-white/80">
+                            <ol className="flex items-center gap-2">
+                                <li><Link to="/" className="hover:text-white underline-offset-2 hover:underline">Home</Link></li>
+                                <li aria-hidden="true">/</li>
+                                <li><Link to="/blog" className="hover:text-white underline-offset-2 hover:underline">Blog</Link></li>
+                                <li aria-hidden="true">/</li>
+                                <li aria-current="page" className="text-white font-medium truncate max-w-[40vw]">{blog.title}</li>
+                            </ol>
+                        </nav>
+                        <Link to="/blog" className="inline-flex items-center gap-2 min-h-[44px] text-white/80 hover:text-white transition-colors mb-6 font-medium bg-white/10 backdrop-blur-sm px-4 py-2 rounded-full text-sm">
                             <ArrowLeft size={16} />
                             Back to Articles
                         </Link>
@@ -82,14 +94,22 @@ const BlogDetail = () => {
                         </h1>
                         
                         <div className="flex flex-wrap items-center gap-6 text-sm md:text-base text-white/90 font-medium">
+                            {blog.author?.trim() && (
+                                <div className="flex items-center gap-2 bg-white/10 backdrop-blur-sm px-4 py-2 rounded-full">
+                                    <User size={18} className="text-brand-skyblue" aria-hidden="true" />
+                                    <span>By {blog.author}</span>
+                                </div>
+                            )}
                             <div className="flex items-center gap-2 bg-white/10 backdrop-blur-sm px-4 py-2 rounded-full">
-                                <User size={18} className="text-brand-skyblue" />
-                                <span>{blog.author}</span>
+                                <Calendar size={18} className="text-brand-skyblue" aria-hidden="true" />
+                                <span>Published <time dateTime={blog.created_at}>{new Date(blog.created_at).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}</time></span>
                             </div>
-                            <div className="flex items-center gap-2 bg-white/10 backdrop-blur-sm px-4 py-2 rounded-full">
-                                <Calendar size={18} className="text-brand-skyblue" />
-                                <span>{new Date(blog.created_at).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}</span>
-                            </div>
+                            {blog.updated_at && blog.updated_at !== blog.created_at && (
+                                <div className="flex items-center gap-2 bg-white/10 backdrop-blur-sm px-4 py-2 rounded-full">
+                                    <Calendar size={18} className="text-brand-skyblue" aria-hidden="true" />
+                                    <span>Updated <time dateTime={blog.updated_at}>{new Date(blog.updated_at).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}</time></span>
+                                </div>
+                            )}
                         </div>
                     </div>
                 </div>

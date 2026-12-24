@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { submitInquiry } from '../services/inquiries';
+import PhoneConsent from '../components/common/PhoneConsent';
+import Turnstile from '../components/common/Turnstile';
 import { Briefcase, Users, Globe, TrendingUp, ArrowRight, CheckCircle2, Clock, DollarSign, Shield, Zap, BarChart3, Headphones } from 'lucide-react';
 
 interface CorporateService {
@@ -46,6 +48,8 @@ const Corporate = () => {
         message: ''
     });
 
+    const [phoneMarketingConsent, setPhoneMarketingConsent] = useState(false);
+    const [turnstileToken, setTurnstileToken] = useState('');
     const [submitting, setSubmitting] = useState(false);
     const [submitError, setSubmitError] = useState('');
 
@@ -64,7 +68,9 @@ const Corporate = () => {
                 details: {
                     company: formData.companyName,
                     employees: formData.employees
-                }
+                },
+                phone_marketing_consent: phoneMarketingConsent,
+                ...(turnstileToken ? { turnstile_token: turnstileToken } : {})
             });
             alert('Thank you for your interest! Our corporate travel team will contact you shortly.');
             setFormData({
@@ -88,7 +94,7 @@ const Corporate = () => {
             {/* Hero Section */}
             <div className="relative bg-gradient-to-br from-slate-900 via-blue-900 to-slate-900 text-white py-20 overflow-hidden">
                 <div className="absolute inset-0 opacity-10">
-                    <img
+                    <img loading="lazy" decoding="async"
                         src="https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?auto=format&fit=crop&q=80&w=1920"
                         alt="Corporate"
                         className="w-full h-full object-cover"
@@ -279,7 +285,9 @@ const Corporate = () => {
                                 </div>
                             </div>
 
-                            {submitError && <p className="text-red-600 text-sm">{submitError}</p>}
+                            <PhoneConsent id="corporate-phone-consent" checked={phoneMarketingConsent} onChange={setPhoneMarketingConsent} />
+                            <Turnstile onToken={setTurnstileToken} />
+                            {submitError && <p role="alert" className="text-red-600 text-sm">{submitError}</p>}
                             <button
                                 type="submit"
                                 disabled={submitting}

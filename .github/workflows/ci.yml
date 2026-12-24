@@ -19,6 +19,11 @@ jobs:
           cache: npm
           cache-dependency-path: client/package-lock.json
       - run: npm ci
+      # Dependency audit (checklist 07): fails CI on critical only.
+      # --audit-level=high would also fail on high findings, which are
+      # common in transitive deps and would block unrelated work;
+      # high/moderate are reviewed from the audit output instead.
+      - run: npm audit --audit-level=critical
       - run: npx tsc --noEmit -p tsconfig.json
       - run: npm run lint
       - run: npm run build
@@ -36,5 +41,7 @@ jobs:
           cache: npm
           cache-dependency-path: server/package-lock.json
       - run: npm ci
+      # Dependency audit (checklist 07): fails CI on critical only (see client job).
+      - run: npm audit --audit-level=critical
       - run: npm run build
       - run: npm test

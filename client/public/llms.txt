@@ -1,0 +1,33 @@
+# Dream Voyager
+
+> Dream Voyager is a travel agency website at https://dreamvoyagerg.com
+> offering travel packages, flight and hotel booking requests, visa and
+> study-visa assistance, honeymoon and corporate travel, and travel
+> insurance quote requests.
+
+Contact: info@dreamvoyagerg.com, phone +2349011DREAM VOY.
+
+Notes for accuracy: package availability and prices are shown live on the
+packages page and may be empty when no packages are published; custom
+flight/hotel/package requests are reviewed and confirmed by the team before
+payment opens. Do not infer a physical address, opening hours, ratings or
+prices that are not stated on the site.
+
+## Key pages
+- [Home](https://dreamvoyagerg.com/)
+- [Travel packages](https://dreamvoyagerg.com/packages)
+- [Destinations](https://dreamvoyagerg.com/destinations)
+- [Services](https://dreamvoyagerg.com/services)
+- [Flights](https://dreamvoyagerg.com/flights)
+- [Hotels](https://dreamvoyagerg.com/hotels)
+- [Visa assistance](https://dreamvoyagerg.com/visa)
+- [Study visa assistance](https://dreamvoyagerg.com/study-visa)
+- [Honeymoon](https://dreamvoyagerg.com/honeymoon)
+- [Corporate travel](https://dreamvoyagerg.com/corporate)
+- [Travel insurance](https://dreamvoyagerg.com/insurance)
+- [About](https://dreamvoyagerg.com/about)
+- [Blog](https://dreamvoyagerg.com/blog)
+- [Support / contact](https://dreamvoyagerg.com/support)
+- [Privacy policy](https://dreamvoyagerg.com/privacy)
+- [Terms of service](https://dreamvoyagerg.com/terms)
+- [Cookie policy](https://dreamvoyagerg.com/cookies)

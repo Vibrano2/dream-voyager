@@ -16,16 +16,18 @@ const LinkedinIcon = () => (
 );
 import { Link } from 'react-router-dom';
 import { subscribeNewsletter } from '../../services/inquiries';
+import Turnstile from '../common/Turnstile';
 
 const Footer = () => {
     const [newsletterEmail, setNewsletterEmail] = useState('');
     const [newsletterStatus, setNewsletterStatus] = useState<'idle' | 'sending' | 'done' | 'error'>('idle');
+    const [turnstileToken, setTurnstileToken] = useState('');
 
     const handleSubscribe = async (e: React.FormEvent) => {
         e.preventDefault();
         setNewsletterStatus('sending');
         try {
-            await subscribeNewsletter(newsletterEmail);
+            await subscribeNewsletter(newsletterEmail, turnstileToken ? { turnstile_token: turnstileToken } : {});
             setNewsletterStatus('done');
             setNewsletterEmail('');
         } catch {
@@ -42,6 +44,10 @@ const Footer = () => {
                         <img
                             src="/logo.png"
                             alt="Dream Voyager"
+                            width={1024}
+                            height={682}
+                            loading="lazy"
+                            decoding="async"
                             className="h-12 w-auto mb-4"
                         />
                         <p className="text-gray-300 text-sm mb-4">
@@ -49,20 +55,20 @@ const Footer = () => {
                             Explore the world with confidence and style.
                         </p>
                         <div className="flex gap-3">
-                            <a href="https://www.facebook.com/share/1CvQ3Lg7W8/?mibextid=wwXIfr" target="_blank" rel="noopener noreferrer"
-                                className="w-9 h-9 rounded-full bg-white/10 hover:bg-brand-skyblue flex items-center justify-center transition-colors">
+                            <a href="https://www.facebook.com/share/1CvQ3Lg7W8/?mibextid=wwXIfr" target="_blank" rel="noopener noreferrer" aria-label="Dream Voyager on Facebook"
+                                className="w-11 h-11 rounded-full bg-white/10 hover:bg-brand-skyblue flex items-center justify-center transition-colors">
                                 <FacebookIcon />
                             </a>
-                            <a href="https://www.instagram.com/dreamvoyagerg?igsh=OXZlNW9xcHd3OGJ4&utm_source=qr" target="_blank" rel="noopener noreferrer"
-                                className="w-9 h-9 rounded-full bg-white/10 hover:bg-brand-orange flex items-center justify-center transition-colors">
+                            <a href="https://www.instagram.com/dreamvoyagerg?igsh=OXZlNW9xcHd3OGJ4&utm_source=qr" target="_blank" rel="noopener noreferrer" aria-label="Dream Voyager on Instagram"
+                                className="w-11 h-11 rounded-full bg-white/10 hover:bg-brand-orange flex items-center justify-center transition-colors">
                                 <InstagramIcon />
                             </a>
-                            <a href="https://twitter.com/dreamvoyager" target="_blank" rel="noopener noreferrer"
-                                className="w-9 h-9 rounded-full bg-white/10 hover:bg-brand-skyblue flex items-center justify-center transition-colors">
+                            <a href="https://twitter.com/dreamvoyager" target="_blank" rel="noopener noreferrer" aria-label="Dream Voyager on X (Twitter)"
+                                className="w-11 h-11 rounded-full bg-white/10 hover:bg-brand-skyblue flex items-center justify-center transition-colors">
                                 <TwitterIcon />
                             </a>
-                            <a href="https://linkedin.com/company/dreamvoyager" target="_blank" rel="noopener noreferrer"
-                                className="w-9 h-9 rounded-full bg-white/10 hover:bg-brand-skyblue flex items-center justify-center transition-colors">
+                            <a href="https://linkedin.com/company/dreamvoyager" target="_blank" rel="noopener noreferrer" aria-label="Dream Voyager on LinkedIn"
+                                className="w-11 h-11 rounded-full bg-white/10 hover:bg-brand-skyblue flex items-center justify-center transition-colors">
                                 <LinkedinIcon />
                             </a>
                         </div>
@@ -97,6 +103,21 @@ const Footer = () => {
                                     Study Visa Assist
                                 </Link>
                             </li>
+                            <li>
+                                <Link to="/hotels" className="text-gray-300 hover:text-brand-skyblue transition-colors text-sm">
+                                    Hotels
+                                </Link>
+                            </li>
+                            <li>
+                                <Link to="/services" className="text-gray-300 hover:text-brand-skyblue transition-colors text-sm">
+                                    All Services
+                                </Link>
+                            </li>
+                            <li>
+                                <Link to="/blog" className="text-gray-300 hover:text-brand-skyblue transition-colors text-sm">
+                                    Travel Blog
+                                </Link>
+                            </li>
                         </ul>
                     </div>
 
@@ -127,7 +148,7 @@ const Footer = () => {
                             </li>
                             <li>
                                 <Link to="/support" className="text-gray-300 hover:text-brand-skyblue transition-colors text-sm">
-                                    24/7 Support
+                                    Support
                                 </Link>
                             </li>
                         </ul>
@@ -161,7 +182,9 @@ const Footer = () => {
                         <div className="mt-6">
                             <h4 className="font-medium mb-2 text-sm">Subscribe to Newsletter</h4>
                             <form className="flex gap-2" onSubmit={handleSubscribe}>
+                                <label htmlFor="newsletter-email" className="sr-only">Email address for newsletter</label>
                                 <input
+                                    id="newsletter-email"
                                     type="email"
                                     required
                                     value={newsletterEmail}
@@ -172,16 +195,17 @@ const Footer = () => {
                                 <button
                                     type="submit"
                                     disabled={newsletterStatus === 'sending'}
-                                    className="px-4 py-2 bg-brand-orange hover:bg-[#d67a1f] rounded-lg font-medium text-sm transition-colors disabled:opacity-60"
+                                    className="min-h-[44px] px-4 py-2 bg-brand-orange hover:bg-[#d67a1f] rounded-lg font-medium text-sm transition-colors disabled:opacity-60"
                                 >
                                     {newsletterStatus === 'sending' ? '...' : 'Subscribe'}
                                 </button>
                             </form>
+                            <Turnstile onToken={setTurnstileToken} />
                             {newsletterStatus === 'done' && (
-                                <p className="text-green-400 text-xs mt-2">Subscribed — welcome aboard!</p>
+                                <p role="status" className="text-green-400 text-xs mt-2">Subscribed — welcome aboard!</p>
                             )}
                             {newsletterStatus === 'error' && (
-                                <p className="text-red-400 text-xs mt-2">Could not subscribe. Please check your email and try again.</p>
+                                <p role="alert" className="text-red-400 text-xs mt-2">Could not subscribe. Please check your email and try again.</p>
                             )}
                         </div>
                     </div>

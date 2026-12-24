@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { Calendar, Users, Mail, Phone, MessageSquare, CreditCard } from 'lucide-react';
 import api from '../../services/api';
 import { useAuth } from '../../features/auth/context/AuthContext';
+import PhoneConsent from '../common/PhoneConsent';
+import { getAttribution } from '../../lib/attribution';
 
 interface BookingFormProps {
     packageId?: string;
@@ -22,6 +24,7 @@ interface PassengerDetail {
 const BookingForm = ({ packageId, packageTitle, packagePrice, packageImage, packageLocation, bookingType = 'package' }: BookingFormProps) => {
     const navigate = useNavigate();
     const { user } = useAuth();
+    const [phoneMarketingConsent, setPhoneMarketingConsent] = useState(false);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
 
@@ -86,7 +89,9 @@ const BookingForm = ({ packageId, packageTitle, packagePrice, packageImage, pack
                 special_requests: formData.specialRequests,
                 contact_email: formData.contactEmail,
                 contact_phone: formData.contactPhone,
-                booking_type: bookingType
+                booking_type: bookingType,
+                phone_marketing_consent: phoneMarketingConsent,
+                ...getAttribution()
             };
 
             // Add package_id or custom_price based on context
@@ -128,7 +133,7 @@ const BookingForm = ({ packageId, packageTitle, packagePrice, packageImage, pack
                             <h2 className="text-3xl font-bold text-slate-800 mb-6">Complete Your Booking</h2>
 
                             {error && (
-                                <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg mb-6">
+                                <div role="alert" className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg mb-6">
                                     {error}
                                 </div>
                             )}
@@ -268,6 +273,8 @@ const BookingForm = ({ packageId, packageTitle, packagePrice, packageImage, pack
                                     />
                                 </div>
 
+                                <PhoneConsent id="booking-phone-consent" checked={phoneMarketingConsent} onChange={setPhoneMarketingConsent} />
+
                                 {/* Submit Button */}
                                 <button
                                     type="submit"
@@ -293,7 +300,7 @@ const BookingForm = ({ packageId, packageTitle, packagePrice, packageImage, pack
                             <h3 className="text-xl font-bold text-slate-800 mb-4">Booking Summary</h3>
 
                             {packageImage && (
-                                <img src={packageImage} alt={packageTitle} className="w-full h-40 object-cover rounded-lg mb-4" />
+                                <img src={packageImage} alt={packageTitle} loading="lazy" decoding="async" width={640} height={320} className="w-full h-40 object-cover rounded-lg mb-4" />
                             )}
 
                             <div className="space-y-3 mb-6">

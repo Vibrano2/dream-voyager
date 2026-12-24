@@ -35,7 +35,7 @@ const About = () => {
         <div className="min-h-screen">
             {/* Hero Banner */}
             <div className="relative h-[400px] bg-slate-900 flex items-center justify-center">
-                <img
+                <img loading="lazy" decoding="async"
                     src="https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?auto=format&fit=crop&q=80&w=1920"
                     alt="Travel Adventure"
                     className="absolute inset-0 w-full h-full object-cover opacity-40"
@@ -62,8 +62,8 @@ const About = () => {
                         </p>
                     </div>
                     <div className="grid grid-cols-2 gap-4">
-                        <img className="rounded-2xl shadow-lg mt-8" src="https://images.unsplash.com/photo-1527631746610-bca00a040d60?auto=format&fit=crop&q=80&w=600" alt="Travel Planning" />
-                        <img className="rounded-2xl shadow-lg" src="https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?auto=format&fit=crop&q=80&w=600" alt="Happy Travelers" />
+                        <img loading="lazy" decoding="async" className="rounded-2xl shadow-lg mt-8" src="https://images.unsplash.com/photo-1527631746610-bca00a040d60?auto=format&fit=crop&q=80&w=600" alt="Travel Planning" />
+                        <img loading="lazy" decoding="async" className="rounded-2xl shadow-lg" src="https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?auto=format&fit=crop&q=80&w=600" alt="Happy Travelers" />
                     </div>
                 </div>
 

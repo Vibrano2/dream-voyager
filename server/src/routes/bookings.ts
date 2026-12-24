@@ -8,6 +8,8 @@ import { initializePayment, generatePaymentReference, ngnToKobo } from '../servi
 import { bookingPayableError } from '../services/bookingRules.js';
 import { listBookings, getBookingById } from '../services/bookingQueries.js';
 import { isEmail, cleanString, parsePagination } from '../utils/validate.js';
+import { canAccessOwned, isOwner, listScopeUserId } from '../services/ownership.js';
+import { parseAttribution, parsePhoneConsent, ATTRIBUTION_FIELDS } from '../services/attribution.js';
 
 const router = express.Router();
 
@@ -21,7 +23,7 @@ router.get('/', requireAuth, async (req: Request, res: Response) => {
     try {
         const { limit, offset } = parsePagination(req);
         const data = await listBookings(
-            !hasScope(req.scopes, 'bookings') ? req.user.id : null, limit, offset
+            listScopeUserId({ id: req.user.id, scopes: req.scopes }, 'bookings'), limit, offset
         );
         res.json(data);
     } catch (error: any) {
@@ -37,7 +39,7 @@ router.get('/:id', requireAuth, async (req: Request, res: Response) => {
         if (!data) {
             return res.status(404).json({ error: 'Booking not found' });
         }
-        if (!hasScope(req.scopes, 'bookings') && data.user_id !== req.user.id) {
+        if (!canAccessOwned({ id: req.user.id, scopes: req.scopes }, data.user_id, 'bookings')) {
             return res.status(403).json({ error: 'Access denied' });
         }
         res.json(data);
@@ -126,24 +128,46 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
         let bookingReference = generateBookingReference();
         for (let attempt = 0; attempt < 10; attempt++) {
             try {
-                await execute(
-                    `INSERT INTO bookings
-                        (id, booking_reference, user_id, package_id, passengers, travel_date,
-                         total_amount, currency, status, passenger_details, special_requests,
-                         contact_email, contact_phone, booking_type)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, 'NGN', 'PENDING', ?, ?, ?, ?, ?)`,
-                    [
-                        bookingId, bookingReference, req.user.id, package_id || null,
-                        passengerCount,
-                        travel_date ? new Date(travel_date).toISOString().slice(0, 10) : null,
-                        totalAmount,
-                        JSON.stringify(passenger_details || []),
-                        special_requests || null,
-                        contact_email || null,
-                        contact_phone || null,
-                        booking_type,
-                    ]
-                );
+                const attribution = parseAttribution(req.body ?? {});
+                const consent = parsePhoneConsent(req.body ?? {});
+                const baseParams = [
+                    bookingId, bookingReference, req.user.id, package_id || null,
+                    passengerCount,
+                    travel_date ? new Date(travel_date).toISOString().slice(0, 10) : null,
+                    totalAmount,
+                    JSON.stringify(passenger_details || []),
+                    special_requests || null,
+                    contact_email || null,
+                    contact_phone || null,
+                    booking_type,
+                ];
+                try {
+                    await execute(
+                        `INSERT INTO bookings
+                            (id, booking_reference, user_id, package_id, passengers, travel_date,
+                             total_amount, currency, status, passenger_details, special_requests,
+                             contact_email, contact_phone, booking_type,
+                             utm_source, utm_medium, utm_campaign, utm_term, utm_content,
+                             landing_page, referrer, phone_marketing_consent, consent_recorded_at)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, 'NGN', 'PENDING', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                        [...baseParams,
+                            ...ATTRIBUTION_FIELDS.map((f) => attribution[f]),
+                            consent.phone_marketing_consent, consent.consent_recorded_at]
+                    );
+                } catch (insertError: any) {
+                    // launch30 migration not applied yet: keep bookings
+                    // working on the legacy column set (no attribution).
+                    if (insertError?.code !== 'ER_BAD_FIELD_ERROR') throw insertError;
+                    console.warn('[bookings] launch30 migration not applied yet — storing without attribution/consent');
+                    await execute(
+                        `INSERT INTO bookings
+                            (id, booking_reference, user_id, package_id, passengers, travel_date,
+                             total_amount, currency, status, passenger_details, special_requests,
+                             contact_email, contact_phone, booking_type)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, 'NGN', 'PENDING', ?, ?, ?, ?, ?)`,
+                        baseParams
+                    );
+                }
                 break;
             } catch (error: any) {
                 if (error?.code === 'ER_DUP_ENTRY' && attempt < 9) {
@@ -192,7 +216,7 @@ router.put('/:id', requireAuth, async (req: Request, res: Response) => {
         if (!existingBooking) {
             return res.status(404).json({ error: 'Booking not found' });
         }
-        if (!hasScope(req.scopes, 'bookings') && existingBooking.user_id !== req.user.id) {
+        if (!canAccessOwned({ id: req.user.id, scopes: req.scopes }, existingBooking.user_id, 'bookings')) {
             return res.status(403).json({ error: 'Access denied' });
         }
 
@@ -245,7 +269,7 @@ router.delete('/:id', requireAuth, async (req: Request, res: Response) => {
         if (!existingBooking) {
             return res.status(404).json({ error: 'Booking not found' });
         }
-        if (!hasScope(req.scopes, 'bookings') && existingBooking.user_id !== req.user.id) {
+        if (!canAccessOwned({ id: req.user.id, scopes: req.scopes }, existingBooking.user_id, 'bookings')) {
             return res.status(403).json({ error: 'Access denied' });
         }
         if (!hasScope(req.scopes, 'bookings') && ['PAID', 'COMPLETED'].includes(existingBooking.status)) {
@@ -274,7 +298,8 @@ router.post('/:id/payment', requireAuth, async (req: Request, res: Response) => 
         if (!booking) {
             return res.status(404).json({ error: 'Booking not found' });
         }
-        if (booking.user_id !== req.user.id) {
+        // Owner only — not even a bookings-scope admin pays for another user.
+        if (!isOwner(req.user.id, booking.user_id)) {
             return res.status(403).json({ error: 'Access denied' });
         }
 

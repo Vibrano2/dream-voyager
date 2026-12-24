@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import api from '../../../services/api';
 import { Mail, Lock, User, Phone, Check } from 'lucide-react';
 import SocialAuth from '../components/SocialAuth';
+import PhoneConsent from '../../../components/common/PhoneConsent';
 
 const Signup = () => {
     const [formData, setFormData] = useState({
@@ -13,6 +14,7 @@ const Signup = () => {
         password: '',
         confirmPassword: ''
     });
+    const [phoneMarketingConsent, setPhoneMarketingConsent] = useState(false);
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
     const { login } = useAuth();
@@ -41,7 +43,8 @@ const Signup = () => {
                 email: formData.email,
                 password: formData.password,
                 fullName: formData.fullName,
-                phone: formData.phone
+                phone: formData.phone,
+                phone_marketing_consent: phoneMarketingConsent
             });
 
             const { session, user } = response.data;
@@ -71,7 +74,7 @@ const Signup = () => {
 
             <div className="relative z-10 sm:mx-auto sm:w-full sm:max-w-md">
                 <Link to="/" className="flex justify-center mb-6">
-                    <img src="/logo.jpg" alt="Dream Voyager" className="h-16 w-auto object-contain rounded-lg shadow-lg bg-white/10 backdrop-blur-md p-2" />
+                    <img loading="lazy" decoding="async" src="/logo.jpg" alt="Dream Voyager" className="h-16 w-auto object-contain rounded-lg shadow-lg bg-white/10 backdrop-blur-md p-2" />
                 </Link>
                 <h2 className="text-center text-3xl font-heading font-bold text-white drop-shadow-md">
                     Create your Account
@@ -196,6 +199,7 @@ const Signup = () => {
                             </div>
                         </div>
 
+                        <PhoneConsent id="signup-phone-consent" checked={phoneMarketingConsent} onChange={setPhoneMarketingConsent} />
                         <div>
                             <button
                                 type="submit"

@@ -1,0 +1,46 @@
+// Google Analytics seam with Consent Mode v2 defaults.
+//
+// Only active when VITE_GA_MEASUREMENT_ID is set at build time; unset means
+// nothing loads and no Google request is made. When set, gtag loads with
+// every consent type denied by default, then the banner choice updates
+// analytics_storage (ad_storage / ad_user_data / ad_personalization stay
+// denied — this site runs no Google ads tags).
+
+declare global {
+    interface Window {
+        dataLayer?: unknown[];
+        gtag?: (...args: unknown[]) => void;
+    }
+}
+
+const GA_ID = import.meta.env.VITE_GA_MEASUREMENT_ID as string | undefined;
+let initialised = false;
+
+export const initGoogleAnalytics = (analyticsGranted: boolean): void => {
+    if (!GA_ID || initialised) return;
+    initialised = true;
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = (...args: unknown[]) => {
+        window.dataLayer?.push(args);
+    };
+    window.gtag('consent', 'default', {
+        ad_storage: 'denied',
+        ad_user_data: 'denied',
+        ad_personalization: 'denied',
+        analytics_storage: 'denied',
+    });
+    window.gtag('js', new Date());
+    window.gtag('config', GA_ID);
+    const script = document.createElement('script');
+    script.async = true;
+    script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(GA_ID)}`;
+    document.head.appendChild(script);
+    if (analyticsGranted) updateGoogleConsent(true);
+};
+
+export const updateGoogleConsent = (analyticsGranted: boolean): void => {
+    if (!GA_ID || !window.gtag) return;
+    window.gtag('consent', 'update', {
+        analytics_storage: analyticsGranted ? 'granted' : 'denied',
+    });
+};

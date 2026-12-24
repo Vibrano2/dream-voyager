@@ -7,11 +7,12 @@ export interface BlogPost {
     id: string;
     title: string;
     content: string;
-    author: string;
+    author?: string;
     image_url: string;
     tags: string[];
     published: boolean;
     created_at: string;
+    updated_at?: string;
 }
 
 const Blog = () => {
@@ -71,7 +72,11 @@ const Blog = () => {
                         {blogs.map((post) => (
                             <div key={post.id} className="bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 group flex flex-col h-full border border-gray-100">
                                 <div className="relative h-56 overflow-hidden">
-                                    <img 
+                                    <img
+                                        loading="lazy"
+                                        decoding="async"
+                                        width={800}
+                                        height={450}
                                         src={post.image_url || 'https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&fit=crop&q=80'} 
                                         alt={post.title}
                                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
@@ -89,13 +94,15 @@ const Blog = () => {
                                 <div className="p-6 flex flex-col flex-grow">
                                     <div className="flex items-center gap-4 text-sm text-gray-500 mb-3">
                                         <div className="flex items-center gap-1">
-                                            <Calendar size={14} className="text-brand-skyblue" />
-                                            <span>{new Date(post.created_at).toLocaleDateString()}</span>
+                                            <Calendar size={14} className="text-brand-skyblue" aria-hidden="true" />
+                                            <time dateTime={post.created_at}>{new Date(post.created_at).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}</time>
                                         </div>
-                                        <div className="flex items-center gap-1">
-                                            <User size={14} className="text-brand-skyblue" />
-                                            <span>{post.author}</span>
-                                        </div>
+                                        {post.author?.trim() && (
+                                            <div className="flex items-center gap-1">
+                                                <User size={14} className="text-brand-skyblue" aria-hidden="true" />
+                                                <span>{post.author}</span>
+                                            </div>
+                                        )}
                                     </div>
                                     <h3 className="text-xl font-bold text-brand-navy mb-3 group-hover:text-brand-skyblue transition-colors line-clamp-2">
                                         {post.title}
@@ -105,7 +112,7 @@ const Blog = () => {
                                     </p>
                                     <Link 
                                         to={`/blog/${post.id}`}
-                                        className="inline-flex items-center gap-2 text-brand-skyblue font-semibold hover:gap-3 transition-all mt-auto group/btn"
+                                        className="inline-flex items-center gap-2 min-h-[44px] text-sky-700 font-semibold hover:gap-3 transition-all mt-auto group/btn"
                                     >
                                         Read More
                                         <ArrowRight size={18} className="group-hover/btn:text-brand-navy transition-colors" />

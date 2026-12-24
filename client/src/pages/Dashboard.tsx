@@ -108,7 +108,7 @@ const Dashboard = () => {
                             )}
                             {bookings.map((booking) => (
                                 <div key={booking.id} className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 flex flex-col md:flex-row gap-4 hover:shadow-md transition-shadow">
-                                    {booking.packages?.image_url && <img src={booking.packages.image_url} alt={booking.packages?.title || 'Booking'} className="w-full md:w-32 h-32 object-cover rounded-xl" />}
+                                    {booking.packages?.image_url && <img loading="lazy" decoding="async" src={booking.packages.image_url} alt={booking.packages?.title || 'Booking'} className="w-full md:w-32 h-32 object-cover rounded-xl" />}
                                     <div className="flex-1">
                                         <div className="flex justify-between items-start mb-2">
                                             <h3 className="font-bold text-lg">{booking.packages?.title || `${booking.booking_type || 'Trip'} booking`} <span className="text-sm font-normal text-slate-400">{booking.booking_reference}</span></h3>

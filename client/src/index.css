@@ -1,5 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&display=swap');
-
+/* Fonts load from index.html (preconnect + font-display: swap) instead of a render-blocking @import. */
 @import "tailwindcss";
 
 :root {
@@ -99,7 +98,20 @@ html {
 
 /* Improved Focus States */
 *:focus-visible {
-  outline: 2px solid #38BDF8;
+  outline: 3px solid #B45309;
   outline-offset: 2px;
   border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

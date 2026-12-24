@@ -142,7 +142,7 @@ const MyBookings = () => {
                                     {/* Image */}
                                     <div className="md:w-64 h-48 md:h-auto bg-gradient-to-br from-blue-100 to-cyan-100 flex items-center justify-center">
                                         {booking.packages.image_url ? (
-                                            <img
+                                            <img loading="lazy" decoding="async"
                                                 src={booking.packages.image_url}
                                                 alt={booking.packages.title}
                                                 className="w-full h-full object-cover"

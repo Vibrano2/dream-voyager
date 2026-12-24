@@ -125,7 +125,7 @@ const Visa = () => {
             {/* Hero Section */}
             <div className="relative bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white py-20 overflow-hidden">
                 <div className="absolute inset-0 opacity-10">
-                    <img
+                    <img loading="lazy" decoding="async"
                         src="https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&fit=crop&q=80&w=1920"
                         alt="Visa"
                         className="w-full h-full object-cover"

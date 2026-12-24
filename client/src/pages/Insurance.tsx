@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { submitInquiry } from '../services/inquiries';
+import PhoneConsent from '../components/common/PhoneConsent';
+import Turnstile from '../components/common/Turnstile';
 import { Shield, CheckCircle2, AlertCircle, ArrowRight, Phone, FileText, Umbrella } from 'lucide-react';
 
 const Insurance = () => {
@@ -13,6 +15,8 @@ const Insurance = () => {
         travelers: '1'
     });
 
+    const [phoneMarketingConsent, setPhoneMarketingConsent] = useState(false);
+    const [turnstileToken, setTurnstileToken] = useState('');
     const [submitting, setSubmitting] = useState(false);
     const [submitError, setSubmitError] = useState('');
 
@@ -33,7 +37,9 @@ const Insurance = () => {
                     travelDate: formData.travelDate,
                     durationDays: formData.duration,
                     travelers: formData.travelers
-                }
+                },
+                phone_marketing_consent: phoneMarketingConsent,
+                ...(turnstileToken ? { turnstile_token: turnstileToken } : {})
             });
             alert('Your insurance quote request has been received. One of our agents will contact you shortly.');
             setFormData({
@@ -58,7 +64,7 @@ const Insurance = () => {
             {/* Hero */}
             <div className="relative bg-gradient-to-br from-indigo-900 to-blue-900 text-white py-20 overflow-hidden">
                 <div className="absolute inset-0 opacity-10">
-                    <img
+                    <img loading="lazy" decoding="async"
                         src="https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?auto=format&fit=crop&q=80&w=1920"
                         alt="Insurance"
                         className="w-full h-full object-cover"
@@ -194,7 +200,9 @@ const Insurance = () => {
                                 </div>
                             </div>
 
-                            {submitError && <p className="text-red-600 text-sm">{submitError}</p>}
+                            <PhoneConsent id="insurance-phone-consent" checked={phoneMarketingConsent} onChange={setPhoneMarketingConsent} />
+                            <Turnstile onToken={setTurnstileToken} />
+                            {submitError && <p role="alert" className="text-red-600 text-sm">{submitError}</p>}
                             <button type="submit" disabled={submitting} className="w-full bg-indigo-600 text-white py-3 rounded-xl font-bold hover:bg-indigo-700 transition-colors flex items-center justify-center gap-2 disabled:opacity-60">
                                 {submitting ? 'Submitting...' : 'Request Quote'} <ArrowRight size={18} />
                             </button>

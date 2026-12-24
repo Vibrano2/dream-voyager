@@ -15,6 +15,9 @@ import { adminRouter } from './routes/admin.js';
 import blogsRouter from './routes/blogs.js';
 import inquiriesRouter from './routes/inquiries.js';
 import { requireAuth, requireScope } from './middleware/auth.js';
+import { helmetOptions } from './middleware/securityHeaders.js';
+import { captureException } from './services/errorTracking.js';
+import { logSuspiciousAuth } from './services/securityLog.js';
 
 
 // NOTE: never load client/.env here. Anything in the client env is
@@ -40,7 +43,7 @@ if (process.env.NODE_ENV === 'production') {
 }
 
 // Security Middleware
-app.use(helmet()); // Sets various HTTP headers for security
+app.use(helmet(helmetOptions())); // HSTS in production, no-referrer, frame deny (see securityHeaders.ts)
 app.use(cors({
     origin: function (origin, callback) {
         const allowedOrigins = [
@@ -84,7 +87,11 @@ app.use('/api/', limiter);
 const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 30,
-    message: { error: 'Too many attempts, please try again later.' }
+    message: { error: 'Too many attempts, please try again later.' },
+    handler: (req, res) => {
+        logSuspiciousAuth({ event: 'rate_limited', email: req.body?.email, ip: req.ip, reason: req.path });
+        res.status(429).json({ error: 'Too many attempts, please try again later.' });
+    }
 });
 const chatLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -123,6 +130,21 @@ app.get(['/', '/api', '/api/'], (req: Request, res: Response) => {
 // Example protected route for testing
 app.get('/api/admin-dashboard', requireAuth, requireScope('super'), (req: Request, res: Response) => {
     res.json({ message: 'Welcome to the Admin Dashboard' });
+});
+
+// Global error handler: unhandled errors are captured via the Sentry
+// seam (no-op without SENTRY_DSN) and answered generically — stack
+// traces and internals never reach the client.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+app.use((err: any, req: Request, res: Response, _next: any) => {
+    const status = Number.isInteger(err?.status) ? err.status : 500;
+    if (status >= 500) {
+        console.error('Unhandled error:', err);
+        captureException(err, { method: req.method, path: req.path }).catch(() => {});
+    }
+    if (!res.headersSent) {
+        res.status(status).json({ error: status >= 500 ? 'Internal server error' : 'Bad request' });
+    }
 });
 
 app.listen(PORT, () => {

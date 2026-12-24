@@ -84,7 +84,7 @@ const ChatWidget = () => {
                                 </span>
                             </div>
                         </div>
-                        <button onClick={() => setIsOpen(false)} className="text-slate-400 hover:text-white transition-colors">
+                        <button onClick={() => setIsOpen(false)} aria-label="Close chat" className="text-slate-300 hover:text-white transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center">
                             <X size={18} />
                         </button>
                     </div>
@@ -124,12 +124,12 @@ const ChatWidget = () => {
                                 value={input}
                                 onChange={(e) => setInput(e.target.value)}
                                 onKeyPress={(e) => e.key === 'Enter' && handleSend()}
-                                placeholder="Type a message..."
+                                placeholder="Type a message..." aria-label="Type a message"
                                 disabled={loading}
                                 className="flex-1 bg-transparent outline-none text-sm text-slate-700 placeholder-slate-400 disabled:opacity-50"
                             />
-                            <button
-                                onClick={handleSend}
+                            <button aria-label="Send message"
+                        onClick={handleSend}
                                 disabled={loading || !input.trim()}
                                 className="text-[#F49129] hover:text-[#d67a1f] transition-colors p-1 disabled:opacity-50 disabled:cursor-not-allowed"
                             >
@@ -140,7 +140,7 @@ const ChatWidget = () => {
                 </div>
             ) : (
                 <button
-                    onClick={() => setIsOpen(true)}
+                    onClick={() => setIsOpen(true)} aria-label="Open chat"
                     className="bg-[#F49129] hover:bg-[#d67a1f] text-white p-4 rounded-full shadow-lg hover:shadow-xl transition-all transform hover:-translate-y-1"
                 >
                     <MessageSquare size={24} />

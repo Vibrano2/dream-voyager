@@ -1,6 +1,9 @@
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase /
+  # Force HTTPS (HTTPS verified live on dreamvoyagerg.com before enabling)
+  RewriteCond %{HTTPS} off
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
   RewriteRule ^index\.html$ - [L]
   # API is a Passenger Node app; never SPA-fallback it
   RewriteRule ^api(/|$) - [L]
@@ -12,8 +15,14 @@
 </IfModule>
 
 # Security headers (mirrors client/vercel.json)
+# CSP notes: challenges.cloudflare.com is allowed only so the env-gated
+# Turnstile widget (VITE_TURNSTILE_SITE_KEY) can load when configured;
+# googletagmanager/google-analytics only for the env-gated GA seam
+# (VITE_GA_MEASUREMENT_ID, consent defaults denied). With those env vars
+# unset, no third-party script is requested by the app.
 <IfModule mod_headers.c>
-  Header set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https: data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+  Header set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+  Header set Content-Security-Policy "default-src 'self'; script-src 'self' https://challenges.cloudflare.com https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https: data:; connect-src 'self' https://challenges.cloudflare.com https://www.google-analytics.com https://region1.google-analytics.com; frame-src https://challenges.cloudflare.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
   Header set X-Content-Type-Options "nosniff"
   Header set Referrer-Policy "strict-origin-when-cross-origin"
   Header set X-Frame-Options "DENY"

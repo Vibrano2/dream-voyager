@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import TopBar from './components/layout/TopBar';
 import Footer from './components/layout/Footer';
@@ -6,8 +6,9 @@ import ChatWidget from './components/common/ChatWidget';
 import ScrollToTop from './components/common/ScrollToTop';
 import { AuthProvider } from './features/auth/context/AuthContext';
 import { LanguageProvider } from './context/LanguageContext';
-import { Analytics } from '@vercel/analytics/react';
-import { SpeedInsights } from '@vercel/speed-insights/react';
+import ConsentBanner from './components/common/ConsentBanner';
+import RouteMeta from './components/common/RouteMeta';
+import { captureAttribution } from './lib/attribution';
 
 // Pages
 import Home from './pages/Home';
@@ -48,14 +49,22 @@ const Terms = lazy(() => import('./pages/legal/Terms'));
 const Cookies = lazy(() => import('./pages/legal/Cookies'));
 
 function App() {
+  useEffect(() => { captureAttribution(); }, []);
   return (
     <AuthProvider>
       <LanguageProvider>
         <Router>
           <ScrollToTop />
+          <RouteMeta />
+          <a
+            href="#main-content"
+            className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-[70] focus:bg-slate-900 focus:text-white focus:px-4 focus:py-3 focus:rounded-lg focus:font-semibold"
+          >
+            Skip to content
+          </a>
           <div className="min-h-screen bg-brand-skyblue flex flex-col">
             <TopBar />
-            <main className="flex-1 bg-white">
+            <main id="main-content" className="flex-1 bg-white">
               <Suspense fallback={<div className="p-10 text-center">Loading...</div>}>
               <Routes>
                 <Route path="/" element={<Home />} />
@@ -104,11 +113,10 @@ function App() {
             </main>
             <Footer />
             <ChatWidget />
+            <ConsentBanner />
           </div>
         </Router>
       </LanguageProvider>
-      <Analytics />
-      <SpeedInsights />
     </AuthProvider>
   );
 }

@@ -55,7 +55,7 @@ const TopBar = () => {
                             <button
                                 onClick={() => setIsCurrencyOpen(!isCurrencyOpen)}
                                 onBlur={() => setTimeout(() => setIsCurrencyOpen(false), 200)}
-                                className="flex items-center gap-1 hover:text-white transition-colors focus:outline-none"
+                                className="flex items-center gap-1 min-h-[44px] hover:text-white transition-colors"
                             >
                                 {currencies.find(c => c.code === currency)?.label} <ChevronDown size={12} />
                             </button>
@@ -79,7 +79,7 @@ const TopBar = () => {
                             <button
                                 onClick={() => setIsLangOpen(!isLangOpen)}
                                 onBlur={() => setTimeout(() => setIsLangOpen(false), 200)}
-                                className="flex items-center gap-1 hover:text-white transition-colors focus:outline-none"
+                                className="flex items-center gap-1 min-h-[44px] hover:text-white transition-colors"
                             >
                                 <Globe size={12} /> {language} <ChevronDown size={12} />
                             </button>
@@ -109,9 +109,12 @@ const TopBar = () => {
                 <div className="flex justify-between items-center">
                     {/* Logo */}
                     <Link to="/" className="flex items-center gap-2 group">
-                        <img
+                        <img decoding="async"
                             src="/logo.png"
                             alt="Dream Voyager"
+                            width={1024}
+                            height={682}
+                           
                             className="h-12 w-auto object-contain"
                         />
                     </Link>
@@ -155,7 +158,8 @@ const TopBar = () => {
                                 </Link>
                                 <button
                                     onClick={handleLogout}
-                                    className="text-slate-500 hover:text-red-500 transition-colors"
+                                    aria-label="Sign out"
+                                    className="text-slate-500 hover:text-red-500 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
                                     title="Sign Out"
                                 >
                                     <LogOut size={18} />
@@ -175,7 +179,7 @@ const TopBar = () => {
                     </div>
 
                     {/* Mobile Menu Button - Visible on md and below */}
-                    <button onClick={toggleMenu} className="lg:hidden text-slate-900">
+                    <button onClick={toggleMenu} aria-label={isMenuOpen ? "Close menu" : "Open menu"} aria-expanded={isMenuOpen} className="lg:hidden text-slate-900 min-w-[44px] min-h-[44px] flex items-center justify-center">
                         {isMenuOpen ? <X size={24} /> : <Menu size={24} />}
                     </button>
                 </div>

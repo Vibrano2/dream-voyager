@@ -193,7 +193,7 @@ const AdminPackages = () => {
                     <div key={pkg.id} className="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden hover:shadow-md transition-shadow">
                         <div className="h-48 bg-gradient-to-br from-blue-100 to-cyan-100 flex items-center justify-center">
                             {pkg.image_url ? (
-                                <img src={pkg.image_url} alt={pkg.title} className="w-full h-full object-cover" />
+                                <img loading="lazy" decoding="async" src={pkg.image_url} alt={pkg.title} className="w-full h-full object-cover" />
                             ) : (
                                 <span className="text-4xl">🏖️</span>
                             )}
@@ -329,7 +329,7 @@ const AdminPackages = () => {
                                 <div className="border-2 border-dashed border-slate-300 rounded-lg p-4 hover:border-blue-500 transition-colors">
                                     {imagePreview ? (
                                         <div className="relative">
-                                            <img src={imagePreview} alt="Preview" className="w-full h-48 object-cover rounded-lg" />
+                                            <img loading="lazy" decoding="async" src={imagePreview} alt="Preview" className="w-full h-48 object-cover rounded-lg" />
                                             <button
                                                 type="button"
                                                 onClick={() => {

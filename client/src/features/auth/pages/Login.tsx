@@ -44,7 +44,7 @@ const Login = () => {
 
             <div className="relative z-10 sm:mx-auto sm:w-full sm:max-w-md">
                 <Link to="/" className="flex justify-center mb-6">
-                    <img src="/logo.jpg" alt="Dream Voyager" className="h-16 w-auto object-contain rounded-lg shadow-lg bg-white/10 backdrop-blur-md p-2" />
+                    <img loading="lazy" decoding="async" src="/logo.jpg" alt="Dream Voyager" className="h-16 w-auto object-contain rounded-lg shadow-lg bg-white/10 backdrop-blur-md p-2" />
                 </Link>
                 <h2 className="text-center text-3xl font-heading font-bold text-white drop-shadow-md">
                     Welcome Back

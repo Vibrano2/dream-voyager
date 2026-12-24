@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Static public routes only. No <lastmod>: these are SPA routes with no
+     honest per-page modification date, so none is claimed rather than
+     inventing one. Admin/account/payment/booking/auth routes excluded.
+     Blog posts and packages are database-driven and are not listed here;
+     add them only from real published records. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://dreamvoyagerg.com/</loc></url>
+  <url><loc>https://dreamvoyagerg.com/destinations</loc></url>
+  <url><loc>https://dreamvoyagerg.com/packages</loc></url>
+  <url><loc>https://dreamvoyagerg.com/services</loc></url>
+  <url><loc>https://dreamvoyagerg.com/flights</loc></url>
+  <url><loc>https://dreamvoyagerg.com/hotels</loc></url>
+  <url><loc>https://dreamvoyagerg.com/visa</loc></url>
+  <url><loc>https://dreamvoyagerg.com/study-visa</loc></url>
+  <url><loc>https://dreamvoyagerg.com/honeymoon</loc></url>
+  <url><loc>https://dreamvoyagerg.com/corporate</loc></url>
+  <url><loc>https://dreamvoyagerg.com/insurance</loc></url>
+  <url><loc>https://dreamvoyagerg.com/about</loc></url>
+  <url><loc>https://dreamvoyagerg.com/blog</loc></url>
+  <url><loc>https://dreamvoyagerg.com/support</loc></url>
+  <url><loc>https://dreamvoyagerg.com/privacy</loc></url>
+  <url><loc>https://dreamvoyagerg.com/terms</loc></url>
+  <url><loc>https://dreamvoyagerg.com/cookies</loc></url>
+</urlset>

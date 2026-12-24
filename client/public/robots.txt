@@ -1,0 +1,71 @@
+# Dream Voyager — https://dreamvoyagerg.com
+# Public marketing pages are crawlable. Admin, API, account, booking and
+# payment areas are private and excluded for every crawler.
+#
+# AI crawler policy (explicit choice, 2026-12-24):
+# - AI *search* crawlers that cite/link back (OAI-SearchBot, PerplexityBot,
+#   Claude-SearchBot) are ALLOWED on public pages, same exclusions as below.
+# - AI *training* crawlers (GPTBot, CCBot, Google-Extended, ClaudeBot) are
+#   DISALLOWED site-wide. Revisit this choice deliberately, not by accident.
+
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /api/
+Disallow: /dashboard
+Disallow: /my-bookings
+Disallow: /payment
+Disallow: /booking/
+Disallow: /book
+Disallow: /login
+Disallow: /signup
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /admin
+Disallow: /api/
+Disallow: /dashboard
+Disallow: /my-bookings
+Disallow: /payment
+Disallow: /booking/
+Disallow: /book
+Disallow: /login
+Disallow: /signup
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /admin
+Disallow: /api/
+Disallow: /dashboard
+Disallow: /my-bookings
+Disallow: /payment
+Disallow: /booking/
+Disallow: /book
+Disallow: /login
+Disallow: /signup
+
+User-agent: Claude-SearchBot
+Allow: /
+Disallow: /admin
+Disallow: /api/
+Disallow: /dashboard
+Disallow: /my-bookings
+Disallow: /payment
+Disallow: /booking/
+Disallow: /book
+Disallow: /login
+Disallow: /signup
+
+User-agent: GPTBot
+Disallow: /
+
+User-agent: CCBot
+Disallow: /
+
+User-agent: Google-Extended
+Disallow: /
+
+User-agent: ClaudeBot
+Disallow: /
+
+Sitemap: https://dreamvoyagerg.com/sitemap.xml

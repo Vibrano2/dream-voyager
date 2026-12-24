@@ -61,7 +61,7 @@ const AdminLayout = () => {
             <aside className="w-64 bg-slate-900 text-slate-300 flex flex-col">
                 <div className="p-6 border-b border-slate-800">
                     <div className="flex items-center gap-2 mb-8 px-2">
-                        <img
+                        <img loading="lazy" decoding="async"
                             src="/logo.png"
                             alt="Dream Voyager"
                             className="h-8 w-auto"
