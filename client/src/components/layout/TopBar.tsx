@@ -129,8 +129,7 @@ const TopBar = () => {
                             { label: t('nav.packages'), path: '/packages' },
                             { label: t('nav.about'), path: '/about' },
                             { label: 'Corporate', path: '/corporate' },
-                            { label: 'Services', path: '/services' },
-                            { label: 'Blog', path: '/blog' }
+                            { label: 'Services', path: '/services' }
                         ].map((item) => (
                             <Link
                                 key={item.label}
@@ -141,6 +140,10 @@ const TopBar = () => {
                                 <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-[#F49129] transition-all duration-300 group-hover:w-full"></span>
                             </Link>
                         ))}
+                        <a href="https://blog.dreamvoyagerg.com" className="text-sm font-medium text-slate-600 hover:text-[#F49129] transition-colors relative group py-2">
+                            Blog
+                            <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-[#F49129] transition-all duration-300 group-hover:w-full"></span>
+                        </a>
                     </nav>
 
                     {/* Actions */}
@@ -196,8 +199,7 @@ const TopBar = () => {
                         { label: t('nav.packages'), path: '/packages' },
                         { label: t('nav.about'), path: '/about' },
                         { label: 'Corporate', path: '/corporate' },
-                        { label: 'Services', path: '/services' },
-                        { label: 'Blog', path: '/blog' }
+                        { label: 'Services', path: '/services' }
                     ].map((item) => (
                         <Link
                             key={item.label}
@@ -208,6 +210,9 @@ const TopBar = () => {
                             {item.label}
                         </Link>
                     ))}
+                    <a href="https://blog.dreamvoyagerg.com" className="px-6 py-4 text-slate-600 hover:bg-slate-50 hover:text-[#F49129] font-medium text-lg border-b border-slate-50" onClick={() => setIsMenuOpen(false)}>
+                        Blog
+                    </a>
 
                     {/* Mobile Utility Links */}
                     <div className="px-6 py-4 grid grid-cols-2 gap-4">

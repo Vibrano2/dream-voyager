@@ -114,9 +114,9 @@ const Footer = () => {
                                 </Link>
                             </li>
                             <li>
-                                <Link to="/blog" className="text-gray-300 hover:text-brand-skyblue transition-colors text-sm">
+                                <a href="https://blog.dreamvoyagerg.com" className="text-gray-300 hover:text-brand-skyblue transition-colors text-sm">
                                     Travel Blog
-                                </Link>
+                                </a>
                             </li>
                         </ul>
                     </div>
