@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
-import supabase, { createUserClient, supabaseConfigured } from '../config/supabase.js';
+import { queryOne, dbConfigured } from '../config/db.js';
+import { verifyAccessToken } from '../services/tokens.js';
 
 // Extend Express Request interface to include user and role
 declare global {
@@ -17,53 +18,49 @@ const bearerToken = (req: Request): string | undefined =>
         ? req.headers.authorization.slice('Bearer '.length)
         : undefined;
 
-// Role comes from the profiles table (never from JWT/user metadata, which the
-// user can edit). Fail closed to 'customer' if the profile cannot be read.
-const loadRole = async (token: string, userId: string): Promise<string> => {
-    try {
-        const { data: profile } = await createUserClient(token)
-            .from('profiles')
-            .select('role')
-            .eq('id', userId)
-            .single();
-        return profile?.role || 'customer';
-    } catch {
-        return 'customer';
-    }
-};
-
-// Middleware to check if user is authenticated. Also populates req.role.
-export const requireAuth = async (req: Request, res: Response, next: NextFunction) => {
+// Verify the JWT, then load the user + role from the DB. Role NEVER comes
+// from the token or client input — profiles.role is the source of truth,
+// so a demoted admin loses access immediately.
+const authenticate = async (req: Request): Promise<'ok' | 'no-token' | 'invalid' | 'misconfigured'> => {
     const token = bearerToken(req);
+    if (!token) return 'no-token';
+    if (!dbConfigured) return 'misconfigured';
 
-    if (!token) {
-        return res.status(401).json({ error: 'No token provided' });
-    }
-    if (!supabaseConfigured) {
-        return res.status(500).json({ error: 'Server misconfiguration' });
-    }
+    const payload = verifyAccessToken(token);
+    if (!payload) return 'invalid';
 
-    const { data: { user }, error } = await supabase.auth.getUser(token);
-
-    if (error || !user) {
-        return res.status(401).json({ error: 'Invalid token' });
-    }
+    const user = await queryOne(
+        'SELECT id, email, full_name, phone, role, avatar_url FROM profiles WHERE id = ? LIMIT 1',
+        [payload.sub]
+    );
+    if (!user) return 'invalid';
 
     req.user = user;
-    req.role = await loadRole(token, user.id);
-    next();
+    req.role = user.role || 'customer';
+    return 'ok';
+};
+
+export const requireAuth = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+        const result = await authenticate(req);
+        if (result === 'no-token') return res.status(401).json({ error: 'No token provided' });
+        if (result === 'misconfigured') return res.status(500).json({ error: 'Server misconfiguration' });
+        if (result !== 'ok') return res.status(401).json({ error: 'Invalid token' });
+        next();
+    } catch (error) {
+        console.error('Auth middleware error:', error);
+        return res.status(500).json({ error: 'Internal server error' });
+    }
 };
 
 // Like requireAuth, but anonymous requests pass through (req.user unset).
 // Used on public endpoints that reveal more to admins.
-export const optionalAuth = async (req: Request, res: Response, next: NextFunction) => {
-    const token = bearerToken(req);
-    if (token && supabaseConfigured) {
-        const { data: { user }, error } = await supabase.auth.getUser(token);
-        if (!error && user) {
-            req.user = user;
-            req.role = await loadRole(token, user.id);
-        }
+export const optionalAuth = async (req: Request, _res: Response, next: NextFunction) => {
+    try {
+        await authenticate(req);
+    } catch {
+        // Public endpoint: a DB hiccup must not break anonymous reads;
+        // the handler's own query will surface any real failure.
     }
     next();
 };

@@ -1,35 +1,21 @@
 import axios from 'axios';
 
-// Get API URL with production fallback
+// API base URL. Production runs same-origin on cPanel
+// (dreamvoyagerg.com serves the site, /api is proxied to the Node app),
+// so no absolute API host is baked into the bundle.
 const getApiUrl = () => {
-    // Try environment variable first
     const envUrl = import.meta.env.VITE_API_URL;
-
-    // If environment variable exists and IS NOT the placeholder, use it
     if (envUrl && envUrl !== 'https://your-production-api.com/api') {
         return envUrl;
     }
-
-    // Smart Localhost Detection
-    // If we are on localhost, almost always want the local server (unless valid env var is set)
     if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
         return 'http://localhost:5000/api';
     }
-
-    // Production fallback - hardcoded for reliability
-    if (import.meta.env.PROD) {
-        return 'https://dream-voyager-api.onrender.com/api';
-    }
-
-    // Default fallback
-    return 'http://localhost:5000/api';
+    return '/api';
 };
 
-const apiUrl = getApiUrl();
-
-// Create api instance
 const api = axios.create({
-    baseURL: apiUrl,
+    baseURL: getApiUrl(),
     headers: {
         'Content-Type': 'application/json'
     }
@@ -44,20 +30,56 @@ api.interceptors.request.use(
         }
         return config;
     },
-    (error) => {
-        return Promise.reject(error);
-    }
+    (error) => Promise.reject(error)
 );
 
-// Response interceptor for error handling
+// Access tokens are short-lived (15 min). On a 401, rotate the refresh
+// token once and retry the original request; only clear the session if
+// the refresh itself is rejected. Concurrent 401s share one refresh.
+let refreshPromise: Promise<string> | null = null;
+
+const refreshAccessToken = (): Promise<string> => {
+    if (!refreshPromise) {
+        refreshPromise = (async () => {
+            const refreshToken = localStorage.getItem('refresh_token');
+            if (!refreshToken) throw new Error('No refresh token');
+            const response = await axios.post(`${getApiUrl()}/auth/refresh`, {
+                refresh_token: refreshToken,
+            });
+            const session = response.data.session;
+            localStorage.setItem('token', session.access_token);
+            localStorage.setItem('refresh_token', session.refresh_token);
+            return session.access_token as string;
+        })().finally(() => {
+            refreshPromise = null;
+        });
+    }
+    return refreshPromise;
+};
+
 api.interceptors.response.use(
     (response) => response,
-    (error) => {
-        if (error.response && error.response.status === 401) {
-            // Token expired or invalid
-            localStorage.removeItem('token');
-            // Optionally redirect to login, but better handled in Context
-            // window.location.href = '/login'; 
+    async (error) => {
+        const original = error.config;
+        const isAuthEndpoint = original?.url?.includes('/auth/');
+        if (error.response?.status === 401 && original && !original._retried && !isAuthEndpoint) {
+            original._retried = true;
+            try {
+                const token = await refreshAccessToken();
+                original.headers.Authorization = `Bearer ${token}`;
+                return api(original);
+            } catch {
+                localStorage.removeItem('token');
+                localStorage.removeItem('refresh_token');
+            }
+        } else if (error.response?.status === 401 && isAuthEndpoint) {
+            // Login/refresh rejection: session is definitively dead only
+            // for refresh; a failed login attempt must not clear a
+            // still-valid stored session from another tab flow.
+            if (original?.url?.includes('/auth/refresh')) {
+                localStorage.removeItem('token');
+                localStorage.removeItem('refresh_token');
+            }
         }
         return Promise.reject(error);
     }

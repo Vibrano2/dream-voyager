@@ -1,28 +1,14 @@
 import { useState } from 'react';
-import { supabase } from '../../../services/supabase';
 
+// Social sign-in was provided by Supabase Auth, which this app no longer
+// uses. The buttons stay visible but honestly report that social login is
+// not available yet instead of pretending to start an OAuth flow.
+// Re-enabling needs Google/Facebook OAuth apps + a server callback.
 const SocialAuth = () => {
-    const [loading, setLoading] = useState(false);
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-    const handleSocialLogin = async (provider: 'google' | 'facebook') => {
-        setErrorMsg(null);
-        try {
-            setLoading(true);
-            const { error } = await supabase.auth.signInWithOAuth({
-                provider: provider,
-                options: {
-                    redirectTo: `${window.location.origin}/dashboard`,
-                },
-            });
-
-            if (error) throw error;
-        } catch (error: any) {
-            console.error('Error logging in with social provider:', error);
-            setErrorMsg(error.message || 'Failed to initialize social login');
-        } finally {
-            setLoading(false);
-        }
+    const handleSocialLogin = () => {
+        setErrorMsg('Social sign-in is not available yet. Please use your email and password.');
     };
 
     return (
@@ -45,8 +31,7 @@ const SocialAuth = () => {
             <div className="mt-6 grid grid-cols-2 gap-3">
                 <div>
                     <button
-                        onClick={() => handleSocialLogin('google')}
-                        disabled={loading}
+                        onClick={handleSocialLogin}
                         className="w-full inline-flex justify-center py-2 px-4 border border-gray-300 rounded-md shadow-sm bg-white text-md font-medium text-gray-700 hover:bg-gray-50 transition-colors"
                     >
                         <span className="sr-only">Sign in with Google</span>
@@ -58,8 +43,7 @@ const SocialAuth = () => {
 
                 <div>
                     <button
-                        onClick={() => handleSocialLogin('facebook')}
-                        disabled={loading}
+                        onClick={handleSocialLogin}
                         className="w-full inline-flex justify-center py-2 px-4 border border-gray-300 rounded-md shadow-sm bg-white text-md font-medium text-gray-700 hover:bg-gray-50 transition-colors"
                     >
                         <span className="sr-only">Sign in with Facebook</span>

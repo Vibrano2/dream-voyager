@@ -137,3 +137,34 @@ export const sendInquiryNotification = async (inquiry: InquiryDetails) => {
   }
   return true;
 };
+
+// Verification / password-reset emails. Returns false when Resend is not
+// configured so callers can fail honestly (503) instead of faking success.
+export const emailConfigured = (): boolean => Boolean(process.env.RESEND_API_KEY && resend);
+
+export const sendAuthEmail = async (
+  email: string,
+  kind: 'verify' | 'reset',
+  link: string
+): Promise<boolean> => {
+  if (!emailConfigured() || !resend) return false;
+  const isVerify = kind === 'verify';
+  const { error } = await resend.emails.send({
+    from: process.env.EMAIL_FROM || 'Dream Voyager <onboarding@resend.dev>',
+    to: [email],
+    subject: isVerify ? 'Verify your Dream Voyager email' : 'Reset your Dream Voyager password',
+    html: `
+      <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+        <h2>${isVerify ? 'Verify your email' : 'Password reset'}</h2>
+        <p>${isVerify
+          ? 'Confirm this email address for your Dream Voyager account. The link expires in 24 hours.'
+          : 'Use this link to set a new password. It expires in 1 hour and can be used once. If you did not request this, ignore this email.'}</p>
+        <p><a href="${escapeHtml(link)}">${escapeHtml(link)}</a></p>
+      </div>`,
+  });
+  if (error) {
+    console.error('[Email Service] Auth email error:', error);
+    return false;
+  }
+  return true;
+};

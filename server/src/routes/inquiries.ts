@@ -1,5 +1,6 @@
 import express, { Request, Response } from 'express';
-import supabase from '../config/supabase.js';
+import crypto from 'crypto';
+import { execute } from '../config/db.js';
 import { isEmail, cleanString } from '../utils/validate.js';
 import { sendInquiryNotification } from '../services/emailService.js';
 
@@ -48,22 +49,14 @@ router.post('/', async (req: Request, res: Response) => {
             }
         }
 
-        const { data: inquiry, error } = await supabase
-            .from('inquiries')
-            .insert([{
-                type,
-                name,
-                email,
-                phone: phone || null,
-                subject: subject || null,
-                message,
-                details,
-                status: 'NEW'
-            }])
-            .select('id')
-            .single();
-
-        if (error) {
+        const id = crypto.randomUUID();
+        try {
+            await execute(
+                `INSERT INTO inquiries (id, type, name, email, phone, subject, message, details, status)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'NEW')`,
+                [id, type, name, email, phone || null, subject || null, message, JSON.stringify(details)]
+            );
+        } catch (error) {
             console.error('Inquiry insert failed:', error);
             return res.status(500).json({ error: 'Failed to submit inquiry. Please try again or contact us by phone.' });
         }
@@ -72,7 +65,7 @@ router.post('/', async (req: Request, res: Response) => {
         sendInquiryNotification({ type, name, email, phone, subject, message, details })
             .catch((err) => console.error('Inquiry notification failed:', err));
 
-        res.status(201).json({ success: true, id: inquiry.id, message: 'Inquiry received' });
+        res.status(201).json({ success: true, id, message: 'Inquiry received' });
     } catch (error) {
         console.error('Inquiry error:', error);
         res.status(500).json({ error: 'Failed to submit inquiry' });
@@ -93,11 +86,12 @@ router.post('/newsletter', async (req: Request, res: Response) => {
             return res.status(400).json({ error: 'Please provide a valid email' });
         }
 
-        const { error } = await supabase
-            .from('newsletter_subscribers')
-            .upsert([{ email: body.email.toLowerCase() }], { onConflict: 'email', ignoreDuplicates: true });
-
-        if (error) {
+        try {
+            await execute(
+                'INSERT IGNORE INTO newsletter_subscribers (id, email) VALUES (?, ?)',
+                [crypto.randomUUID(), body.email.toLowerCase()]
+            );
+        } catch (error) {
             console.error('Newsletter insert failed:', error);
             return res.status(500).json({ error: 'Failed to subscribe. Please try again.' });
         }

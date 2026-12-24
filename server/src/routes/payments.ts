@@ -2,7 +2,7 @@ import express, { Request, Response } from 'express';
 import crypto from 'crypto';
 import { requireAuth } from '../middleware/auth.js';
 import { initializePayment, verifyPayment, generatePaymentReference, ngnToKobo } from '../services/paystack.js';
-import supabase from '../config/supabase.js';
+import { query, queryOne, execute, withTransaction, normalizeRow } from '../config/db.js';
 import { sendBookingConfirmation } from '../services/emailService.js';
 import { bookingPayableError } from '../services/bookingRules.js';
 import { parsePagination } from '../utils/validate.js';
@@ -14,63 +14,77 @@ const router = express.Router();
  * The amount/currency actually paid must match the booking total exactly;
  * anything else is recorded as FAILED and the booking is left untouched.
  * Idempotent: an already-SUCCESS payment is returned without re-emailing.
+ * Payment + booking updates run in one transaction with row locks, so a
+ * webhook and a verify racing each other cannot double-settle.
  */
 const settleSuccessfulPayment = async (payment: any, paystackData: any, notifyEmail?: string) => {
     if (payment.status === 'SUCCESS') {
         return { ok: true, alreadySettled: true };
     }
 
-    const { data: booking } = await supabase
-        .from('bookings')
-        .select('*, packages:package_id(title), profiles:user_id(email)')
-        .eq('id', payment.booking_id)
-        .single();
-
-    if (!booking) return { ok: false, error: 'Booking not found for payment' };
-
-    const expectedKobo = ngnToKobo(Number(booking.total_amount));
-    const paidKobo = Number(paystackData.amount);
-    const currencyOk = !paystackData.currency || paystackData.currency === 'NGN';
-
-    if (paystackData.status !== 'success' || paidKobo !== expectedKobo || !currencyOk) {
-        await supabase
-            .from('payments')
-            .update({ status: 'FAILED', metadata: paystackData })
-            .eq('id', payment.id);
-        console.error(
-            `[Payments] Amount/status mismatch for ${payment.payment_reference}: ` +
-            `paid ${paidKobo} kobo (${paystackData.currency}, ${paystackData.status}), expected ${expectedKobo} kobo`
+    const outcome = await withTransaction(async (conn) => {
+        const lockedPayment = await queryOne(
+            'SELECT * FROM payments WHERE id = ? FOR UPDATE', [payment.id], conn
         );
-        return { ok: false, error: 'Payment amount does not match booking total' };
-    }
+        if (!lockedPayment) return { ok: false, error: 'Payment not found' };
+        if (lockedPayment.status === 'SUCCESS') return { ok: true, alreadySettled: true };
 
-    const { error: paymentError } = await supabase
-        .from('payments')
-        .update({ status: 'SUCCESS', metadata: paystackData })
-        .eq('id', payment.id);
-    if (paymentError) return { ok: false, error: 'Failed to update payment status' };
+        const booking = await queryOne(
+            `SELECT b.*, p.title AS package_title, u.email AS user_email
+             FROM bookings b
+             LEFT JOIN packages p ON p.id = b.package_id
+             LEFT JOIN profiles u ON u.id = b.user_id
+             WHERE b.id = ? FOR UPDATE`,
+            [lockedPayment.booking_id], conn
+        );
+        if (!booking) return { ok: false, error: 'Booking not found for payment' };
 
-    if (booking.status !== 'PAID') {
-        await supabase
-            .from('bookings')
-            .update({ status: 'PAID' })
-            .eq('id', booking.id);
+        const expectedKobo = ngnToKobo(Number(booking.total_amount));
+        const paidKobo = Number(paystackData.amount);
+        const currencyOk = !paystackData.currency || paystackData.currency === 'NGN';
 
-        const email = notifyEmail || booking.profiles?.email;
+        if (paystackData.status !== 'success' || paidKobo !== expectedKobo || !currencyOk) {
+            await execute(
+                "UPDATE payments SET status = 'FAILED', metadata = ? WHERE id = ?",
+                [JSON.stringify(paystackData), lockedPayment.id], conn
+            );
+            console.error(
+                `[Payments] Amount/status mismatch for ${lockedPayment.payment_reference}: ` +
+                `paid ${paidKobo} kobo (${paystackData.currency}, ${paystackData.status}), expected ${expectedKobo} kobo`
+            );
+            return { ok: false, error: 'Payment amount does not match booking total' };
+        }
+
+        await execute(
+            "UPDATE payments SET status = 'SUCCESS', metadata = ? WHERE id = ?",
+            [JSON.stringify(paystackData), lockedPayment.id], conn
+        );
+
+        let emailBooking: any = null;
+        if (booking.status !== 'PAID') {
+            await execute("UPDATE bookings SET status = 'PAID' WHERE id = ?", [booking.id], conn);
+            emailBooking = booking;
+        }
+        return { ok: true, alreadySettled: false, emailBooking };
+    });
+
+    if (outcome.ok && outcome.emailBooking) {
+        const booking = outcome.emailBooking;
+        const email = notifyEmail || booking.user_email;
         if (email) {
             await sendBookingConfirmation(email, {
                 id: booking.id,
                 booking_reference: booking.booking_reference,
-                package_title: booking.packages?.title,
-                travel_date: booking.travel_date ? new Date(booking.travel_date).toDateString() : undefined,
+                package_title: booking.package_title ?? undefined,
+                travel_date: booking.travel_date
+                    ? new Date(booking.travel_date).toDateString() : undefined,
                 passengers: booking.passengers,
-                total_amount: booking.total_amount,
+                total_amount: Number(booking.total_amount),
                 paid: true
             });
         }
     }
-
-    return { ok: true, alreadySettled: false };
+    return outcome;
 };
 
 /**
@@ -86,14 +100,11 @@ router.post('/initialize', requireAuth, async (req: Request, res: Response) => {
             return res.status(400).json({ error: 'booking_id is required' });
         }
 
-        const { data: booking, error: bookingError } = await supabase
-            .from('bookings')
-            .select('*')
-            .eq('id', booking_id)
-            .eq('user_id', req.user!.id)
-            .single();
-
-        if (bookingError || !booking) {
+        const booking = await queryOne(
+            'SELECT * FROM bookings WHERE id = ? AND user_id = ? LIMIT 1',
+            [booking_id, req.user!.id]
+        );
+        if (!booking) {
             return res.status(404).json({ error: 'Booking not found' });
         }
 
@@ -116,30 +127,27 @@ router.post('/initialize', requireAuth, async (req: Request, res: Response) => {
             }
         });
 
-        const { data: payment, error: paymentError } = await supabase
-            .from('payments')
-            .insert([{
-                booking_id,
-                user_id: req.user!.id,
-                amount,
-                currency: 'NGN',
-                payment_reference: paymentReference,
-                paystack_reference: paystackResponse.data.reference,
-                status: 'PENDING'
-            }])
-            .select()
-            .single();
-
-        if (paymentError) {
+        const paymentId = crypto.randomUUID();
+        try {
+            await execute(
+                `INSERT INTO payments
+                    (id, booking_id, user_id, amount, currency, payment_method,
+                     payment_reference, paystack_reference, status)
+                 VALUES (?, ?, ?, ?, 'NGN', 'paystack', ?, ?, 'PENDING')`,
+                [paymentId, booking_id, req.user!.id, amount,
+                 paymentReference, paystackResponse.data.reference]
+            );
+        } catch (paymentError) {
             console.error('Payment record creation error:', paymentError);
             return res.status(500).json({ error: 'Failed to create payment record' });
         }
+        const payment = await queryOne('SELECT * FROM payments WHERE id = ?', [paymentId]);
 
         res.status(200).json({
             message: 'Payment initialized successfully',
             payment_url: paystackResponse.data.authorization_url,
             reference: paymentReference,
-            payment
+            payment: normalizeRow(payment)
         });
     } catch (error: any) {
         console.error('Payment initialization error:', error);
@@ -156,14 +164,11 @@ router.get('/verify/:reference', requireAuth, async (req: Request, res: Response
         const reference = String(req.params.reference);
 
         // The payment must exist and belong to the caller.
-        const { data: payment, error: lookupError } = await supabase
-            .from('payments')
-            .select('*')
-            .eq('payment_reference', reference)
-            .eq('user_id', req.user!.id)
-            .single();
-
-        if (lookupError || !payment) {
+        const payment = await queryOne(
+            'SELECT * FROM payments WHERE payment_reference = ? AND user_id = ? LIMIT 1',
+            [reference, req.user!.id]
+        );
+        if (!payment) {
             return res.status(404).json({ error: 'Payment not found' });
         }
 
@@ -176,10 +181,10 @@ router.get('/verify/:reference', requireAuth, async (req: Request, res: Response
 
         if (paymentData.status !== 'success') {
             if (payment.status === 'PENDING') {
-                await supabase
-                    .from('payments')
-                    .update({ status: 'FAILED', metadata: paymentData })
-                    .eq('id', payment.id);
+                await execute(
+                    "UPDATE payments SET status = 'FAILED', metadata = ? WHERE id = ?",
+                    [JSON.stringify(paymentData), payment.id]
+                );
             }
             return res.status(200).json({
                 message: 'Payment not successful',
@@ -232,12 +237,10 @@ router.post('/webhook', async (req: Request, res: Response) => {
         const event = req.body;
 
         if (event.event === 'charge.success' && event.data?.reference) {
-            const { data: payment } = await supabase
-                .from('payments')
-                .select('*')
-                .eq('paystack_reference', event.data.reference)
-                .single();
-
+            const payment = await queryOne(
+                'SELECT * FROM payments WHERE paystack_reference = ? LIMIT 1',
+                [event.data.reference]
+            );
             if (payment) {
                 await settleSuccessfulPayment(payment, event.data);
             } else {
@@ -254,23 +257,43 @@ router.post('/webhook', async (req: Request, res: Response) => {
 
 /**
  * GET /api/payments/user
- * Get all payments for the logged-in user
+ * Get all payments for the logged-in user (with nested booking)
  */
 router.get('/user', requireAuth, async (req: Request, res: Response) => {
     try {
-        const { data: payments, error } = await supabase
-            .from('payments')
-            .select('*, bookings(*)')
-            .eq('user_id', req.user!.id)
-            .order('created_at', { ascending: false })
-            .range(parsePagination(req).offset, parsePagination(req).rangeEnd);
-
-        if (error) {
-            console.error('Fetch payments error:', error);
-            return res.status(500).json({ error: 'Failed to fetch payments' });
-        }
-
-        res.status(200).json({ payments });
+        const { limit, offset } = parsePagination(req);
+        const payments = await query(
+            `SELECT pay.*, b.id AS bk_id, b.booking_reference AS bk_reference,
+                    b.status AS bk_status, b.total_amount AS bk_total,
+                    b.travel_date AS bk_travel_date, b.passengers AS bk_passengers,
+                    b.package_id AS bk_package_id, b.booking_type AS bk_type,
+                    b.created_at AS bk_created_at
+             FROM payments pay
+             LEFT JOIN bookings b ON b.id = pay.booking_id
+             WHERE pay.user_id = ?
+             ORDER BY pay.created_at DESC LIMIT ${limit} OFFSET ${offset}`,
+            [req.user!.id]
+        );
+        const shaped = payments.map((row: any) => {
+            const { bk_id, bk_reference, bk_status, bk_total, bk_travel_date,
+                    bk_passengers, bk_package_id, bk_type, bk_created_at, ...payment } = row;
+            return {
+                ...normalizeRow(payment),
+                bookings: bk_id ? {
+                    id: bk_id,
+                    booking_reference: bk_reference,
+                    status: bk_status,
+                    total_amount: bk_total,
+                    travel_date: bk_travel_date,
+                    passengers: bk_passengers,
+                    package_id: bk_package_id,
+                    booking_type: bk_type,
+                    created_at: bk_created_at instanceof Date
+                        ? bk_created_at.toISOString() : bk_created_at,
+                } : null,
+            };
+        });
+        res.status(200).json({ payments: shaped });
     } catch (error: any) {
         console.error('Get payments error:', error);
         res.status(500).json({ error: 'Failed to fetch payments' });

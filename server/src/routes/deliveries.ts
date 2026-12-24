@@ -1,66 +1,60 @@
 import { Router } from 'express';
-import supabase from '../config/supabase.js';
+import { query, queryOne, execute, normalizeRow } from '../config/db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { parsePagination } from '../utils/validate.js';
 
 const router = Router();
 
-// Get user's deliveries
+// Get user's deliveries (nested booking + package title, as before)
 router.get('/my-deliveries', requireAuth, async (req: any, res) => {
     try {
-        const userId = req.user.id;
-
-        const { data, error } = await supabase
-            .from('deliveries')
-            .select(`
-                *,
-                bookings (
-                    booking_reference,
-                    packages (title)
-                )
-            `)
-            .eq('user_id', userId)
-            .order('created_at', { ascending: false })
-            .range(parsePagination(req).offset, parsePagination(req).rangeEnd);
-
-        if (error) throw error;
-
+        const { limit, offset } = parsePagination(req);
+        const rows = await query(
+            `SELECT d.*, b.booking_reference AS bk_reference, p.title AS pkg_title
+             FROM deliveries d
+             LEFT JOIN bookings b ON b.id = d.booking_id
+             LEFT JOIN packages p ON p.id = b.package_id
+             WHERE d.user_id = ?
+             ORDER BY d.created_at DESC LIMIT ${limit} OFFSET ${offset}`,
+            [req.user.id]
+        );
+        const data = rows.map((row: any) => {
+            const { bk_reference, pkg_title, ...delivery } = row;
+            return {
+                ...normalizeRow(delivery),
+                bookings: bk_reference !== null && bk_reference !== undefined ? {
+                    booking_reference: bk_reference,
+                    packages: pkg_title ? { title: pkg_title } : null,
+                } : null,
+            };
+        });
         res.json(data);
     } catch (error: any) {
+        console.error('Deliveries error:', error);
         res.status(500).json({ error: 'Internal server error' });
     }
 });
 
-// "Download" delivery (Generate signed URL or return direct link depending on storage)
-// For this MVP, we'll just increment download count and return the URL
+// "Download" delivery: verify ownership, count it, return the stored URL.
+// (Private-file signed URLs remain future work, as before.)
 router.get('/download/:id', requireAuth, async (req: any, res) => {
     try {
-        const userId = req.user.id;
-        const { id } = req.params;
-
-        // Verify ownership
-        const { data: delivery, error: fetchError } = await supabase
-            .from('deliveries')
-            .select('*')
-            .eq('id', id)
-            .eq('user_id', userId)
-            .single();
-
-        if (fetchError || !delivery) {
+        const delivery = await queryOne(
+            'SELECT * FROM deliveries WHERE id = ? AND user_id = ? LIMIT 1',
+            [req.params.id, req.user.id]
+        );
+        if (!delivery) {
             return res.status(404).json({ error: 'Delivery not found or access denied' });
         }
 
-        // Increment download count
-        await supabase
-            .from('deliveries')
-            .update({ download_count: delivery.download_count + 1 })
-            .eq('id', id);
+        await execute(
+            'UPDATE deliveries SET download_count = download_count + 1 WHERE id = ?',
+            [req.params.id]
+        );
 
-        // In a real app with private S3/Storage buckets, you'd generate a signed URL here.
-        // For now, we return the stored URL.
         res.json({ downloadUrl: delivery.file_url });
-
     } catch (error: any) {
+        console.error('Delivery download error:', error);
         res.status(500).json({ error: 'Internal server error' });
     }
 });

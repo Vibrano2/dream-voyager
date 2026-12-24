@@ -1,6 +1,5 @@
-import { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react';
+import { createContext, useContext, useState, useEffect, ReactNode, useCallback, useRef } from 'react';
 import api from '../../../services/api';
-import { supabase } from '../../../services/supabase';
 
 // Types
 interface User {
@@ -27,14 +26,10 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 // Helper to handle inconsistent backend responses (nested profile vs flat)
 const normalizeUser = (userData: any): User | null => {
     if (!userData) return null;
-
-    // Check if we have a nested profile object
     const profile = userData.profile || {};
-
     return {
         id: userData.id,
         email: userData.email,
-        // Prefer top-level properties, fallback to profile properties
         phone: userData.phone || profile.phone,
         role: userData.role || profile.role,
         avatar_url: userData.avatar_url || profile.avatar_url,
@@ -42,6 +37,8 @@ const normalizeUser = (userData: any): User | null => {
     };
 };
 
+// NOTE: tokens live in localStorage (unchanged from the Supabase era).
+// Moving to httpOnly cookies is a separate, deliberate change.
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const [user, setUser] = useState<User | null>(null);
     const [token, setToken] = useState<string | null>(() => {
@@ -53,82 +50,61 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         }
     });
     const [loading, setLoading] = useState(true);
+    const loadedForToken = useRef<string | null>(null);
 
-
-
-    // Load user profile on mount if token exists
+    // Restore the session on mount / token change. The api interceptor
+    // transparently rotates the refresh token if the access token expired.
     useEffect(() => {
-        const loadUser = async () => {
-            if (token) {
-                try {
-                    // Fetch user profile from backend
-                    const response = await api.get('/auth/me');
-                    setUser(normalizeUser(response.data.user));
-                } catch (error) {
+        if (!token) {
+            setLoading(false);
+            return;
+        }
+        if (loadedForToken.current === token) return;
+        loadedForToken.current = token;
+
+        (async () => {
+            try {
+                const response = await api.get('/auth/me');
+                setUser(normalizeUser(response.data.user));
+                // Interceptor may have rotated tokens during that call.
+                const fresh = localStorage.getItem('token');
+                if (fresh && fresh !== token) setToken(fresh);
+            } catch (error: any) {
+                // Only a definitive 401 ends the session; network/5xx
+                // failures keep the stored token for the next attempt.
+                if (error?.response?.status === 401) {
+                    localStorage.removeItem('token');
+                    localStorage.removeItem('refresh_token');
+                    setToken(null);
+                    setUser(null);
+                } else {
                     console.error('Failed to load user:', error);
-                    // logout(); // Don't logout immediately, maybe token just expired or network error
                 }
             }
             setLoading(false);
-        };
-
-        loadUser();
-
-        // Listen for Supabase auth state changes (OAuth redirect, and
-        // automatic token refresh — supabase-js rotates the access token
-        // before expiry and we mirror the fresh one into local state).
-        const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-            if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && session) {
-                // Sync with our local state and backend
-                // Ideally backend verifies the token, but for now we trust the session
-                // We might need to ensure a profile exists in our DB, which usually happens via trigger or manually
-                // Since we don't have triggers, we might need a backend call to 'sync-profile'
-
-                // However, for this MVP, we assume the token is good.
-                // We can call /auth/me to verify and get extended profile
-
-                localStorage.setItem('token', session.access_token);
-                setToken(session.access_token);
-
-                try {
-                    const response = await api.get('/auth/me'); // This verifies the token with backend
-                    setUser(normalizeUser(response.data.user));
-                } catch (e) {
-                    // Profile might not exist if user just signed up via OAuth
-                }
-            } else if (event === 'SIGNED_OUT') {
-                logout();
-            }
-        });
-
-        return () => subscription.unsubscribe();
+        })();
     }, [token]);
 
     const login = useCallback((newToken: string, newUser: User, refreshToken?: string) => {
         localStorage.setItem('token', newToken);
+        if (refreshToken) localStorage.setItem('refresh_token', refreshToken);
+        loadedForToken.current = newToken;
         setToken(newToken);
         setUser(normalizeUser(newUser));
-        // Hand the session to supabase-js so it auto-refreshes the access
-        // token instead of the session silently dying at expiry.
-        if (refreshToken) {
-            supabase.auth.setSession({ access_token: newToken, refresh_token: refreshToken })
-                .catch((error) => console.error('Failed to store session for refresh:', error));
-        }
     }, []);
 
     const logout = useCallback(async () => {
         try {
-            // Revoke the refresh token server-side, then clear local state.
-            await api.post('/auth/logout');
+            // Revoke the refresh-token family server-side.
+            await api.post('/auth/logout', {
+                refresh_token: localStorage.getItem('refresh_token') || undefined,
+            });
         } catch {
             // Already-expired token etc. — local logout still proceeds.
         }
-        try {
-            await supabase.auth.signOut();
-        } catch {
-            // Ignore: local state is cleared below regardless.
-        }
         localStorage.removeItem('token');
+        localStorage.removeItem('refresh_token');
+        loadedForToken.current = null;
         setToken(null);
         setUser(null);
     }, []);

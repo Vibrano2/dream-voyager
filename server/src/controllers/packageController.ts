@@ -1,7 +1,10 @@
 import { Request, Response } from 'express';
-import { createClient } from '@supabase/supabase-js';
-import supabase from '../config/supabase.js';
+import crypto from 'crypto';
+import { query, queryOne, execute, normalizeRow, normalizeRows, buildUpdate, buildInsert } from '../config/db.js';
 import { cleanString, cleanNumber, cleanBoolean, cleanStringArray, parsePagination } from '../utils/validate.js';
+
+const PACKAGE_BOOLEANS = ['available', 'featured'];
+const normalizePackage = (row: any) => normalizeRow(row, PACKAGE_BOOLEANS);
 
 // Allowlisted, type-checked package fields — raw bodies never reach the DB.
 const sanitizePackage = (body: any): Record<string, any> | null => {
@@ -55,35 +58,28 @@ const sanitizePackage = (body: any): Record<string, any> | null => {
 export const getPackages = async (req: Request, res: Response) => {
     try {
         const { category, featured, show_hidden } = req.query;
-
-        let query = supabase
-            .from('packages')
-            .select('*');
+        const where: string[] = [];
+        const params: any[] = [];
 
         // Hidden/unavailable packages are admin-only, whatever the query says
         if (!(show_hidden === 'true' && req.role === 'admin')) {
-            query = query.eq('available', true);
+            where.push('available = 1');
         }
-
         if (category) {
-            query = query.eq('category', category);
+            where.push('category = ?');
+            params.push(category);
         }
-
         if (featured === 'true') {
-            query = query.eq('featured', true);
+            where.push('featured = 1');
         }
 
-        const { offset, rangeEnd } = parsePagination(req);
-        const { data: packages, error } = await query
-            .order('created_at', { ascending: false })
-            .range(offset, rangeEnd);
-
-        if (error) {
-            console.error('Fetch packages error:', error);
-            return res.status(500).json({ error: 'Failed to fetch packages' });
-        }
-
-        res.status(200).json({ packages });
+        const { limit, offset } = parsePagination(req);
+        const packages = await query(
+            `SELECT * FROM packages ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
+             ORDER BY created_at DESC LIMIT ${limit} OFFSET ${offset}`,
+            params
+        );
+        res.status(200).json({ packages: normalizeRows(packages, PACKAGE_BOOLEANS) });
     } catch (error: any) {
         console.error('Get packages error:', error);
         res.status(500).json({ error: 'Internal server error' });
@@ -93,19 +89,11 @@ export const getPackages = async (req: Request, res: Response) => {
 // @desc    Get a single package by ID
 export const getPackageById = async (req: Request, res: Response) => {
     try {
-        const { id } = req.params;
-
-        const { data: package_data, error } = await supabase
-            .from('packages')
-            .select('*')
-            .eq('id', id)
-            .single();
-
-        if (error || !package_data || (!package_data.available && req.role !== 'admin')) {
+        const pkg = await queryOne('SELECT * FROM packages WHERE id = ? LIMIT 1', [req.params.id]);
+        if (!pkg || (!pkg.available && req.role !== 'admin')) {
             return res.status(404).json({ error: 'Package not found' });
         }
-
-        res.status(200).json({ package: package_data });
+        res.status(200).json({ package: normalizePackage(pkg) });
     } catch (error: any) {
         console.error('Get package error:', error);
         res.status(500).json({ error: 'Internal server error' });
@@ -119,41 +107,14 @@ export const createPackage = async (req: Request, res: Response) => {
         if (!packageData || !packageData.title || !packageData.location || packageData.price === undefined) {
             return res.status(400).json({ error: 'Invalid package data (title, location and price are required)' });
         }
-        if (packageData.available === undefined) {
-            packageData.available = true;
-        }
+        if (packageData.available === undefined) packageData.available = true;
+        packageData.id = crypto.randomUUID();
+        if (!packageData.duration) packageData.duration = '';
 
-        // Use User Context for RLS (Fixes Service Key missing issue on Prod)
-        // We create a new client that "acts as" the user making the request.
-        const token = req.headers.authorization?.split(' ')[1];
-
-        // Debugging Env Vars
-        const supabaseUrl = process.env.SUPABASE_URL;
-        const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_KEY;
-
-        if (!supabaseUrl || !supabaseAnonKey) {
-            console.error('[Create Package] CRITICAL: Missing Supabase Env Vars');
-            return res.status(500).json({ error: 'Server misconfiguration: Missing API Keys' });
-        }
-
-        const userClient = createClient(
-            supabaseUrl,
-            supabaseAnonKey,
-            { global: { headers: { Authorization: `Bearer ${token}` } } }
-        );
-
-        const { data: newPackage, error } = await userClient
-            .from('packages')
-            .insert([packageData])
-            .select()
-            .single();
-
-        if (error) {
-            console.error('[Create Package Error] DB Error:', JSON.stringify(error, null, 2));
-            return res.status(500).json({ error: 'Internal server error' });
-        }
-
-        res.status(201).json({ package: newPackage, message: 'Package created successfully' });
+        const { sql, params } = buildInsert('packages', packageData);
+        await execute(sql, params);
+        const newPackage = await queryOne('SELECT * FROM packages WHERE id = ?', [packageData.id]);
+        res.status(201).json({ package: normalizePackage(newPackage), message: 'Package created successfully' });
     } catch (error: any) {
         console.error('Create package error:', error);
         res.status(500).json({ error: 'Internal server error' });
@@ -163,43 +124,20 @@ export const createPackage = async (req: Request, res: Response) => {
 // @desc    Update a package (admin only)
 export const updatePackage = async (req: Request, res: Response) => {
     try {
-        const { id } = req.params;
         const updates = sanitizePackage(req.body);
         if (!updates || Object.keys(updates).length === 0) {
             return res.status(400).json({ error: 'No valid fields to update' });
         }
-
-        // Use User Context for RLS
-        const token = req.headers.authorization?.split(' ')[1];
-
-        // Debugging Env Vars
-        const supabaseUrl = process.env.SUPABASE_URL;
-        const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_KEY;
-
-        if (!supabaseUrl || !supabaseAnonKey) {
-            console.error('[Update Package] CRITICAL: Missing Supabase Env Vars');
-            return res.status(500).json({ error: 'Server misconfiguration: Missing API Keys' });
-        }
-
-        const userClient = createClient(
-            supabaseUrl,
-            supabaseAnonKey,
-            { global: { headers: { Authorization: `Bearer ${token}` } } }
+        const { clause, params } = buildUpdate(updates);
+        const result = await execute(
+            `UPDATE packages SET ${clause} WHERE id = ?`, [...params, req.params.id]
         );
-
-        const { data: updatedPackage, error } = await userClient
-            .from('packages')
-            .update(updates)
-            .eq('id', id)
-            .select()
-            .single();
-
-        if (error) {
-            console.error('[Update Package Error] DB Error:', JSON.stringify(error, null, 2));
-            return res.status(500).json({ error: 'Internal server error' });
+        if (result.affectedRows === 0) {
+            const exists = await queryOne('SELECT id FROM packages WHERE id = ?', [req.params.id]);
+            if (!exists) return res.status(404).json({ error: 'Package not found' });
         }
-
-        res.status(200).json({ package: updatedPackage, message: 'Package updated successfully' });
+        const updated = await queryOne('SELECT * FROM packages WHERE id = ?', [req.params.id]);
+        res.status(200).json({ package: normalizePackage(updated), message: 'Package updated successfully' });
     } catch (error: any) {
         console.error('Update package error:', error);
         res.status(500).json({ error: 'Internal server error' });
@@ -209,18 +147,7 @@ export const updatePackage = async (req: Request, res: Response) => {
 // @desc    Delete a package (admin only)
 export const deletePackage = async (req: Request, res: Response) => {
     try {
-        const { id } = req.params;
-
-        const { error } = await supabase
-            .from('packages')
-            .delete()
-            .eq('id', id);
-
-        if (error) {
-            console.error('Delete package error:', error);
-            return res.status(500).json({ error: 'Failed to delete package' });
-        }
-
+        await execute('DELETE FROM packages WHERE id = ?', [req.params.id]);
         res.status(200).json({ message: 'Package deleted successfully' });
     } catch (error: any) {
         console.error('Delete package error:', error);

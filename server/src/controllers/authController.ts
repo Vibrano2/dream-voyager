@@ -1,13 +1,42 @@
 import { Request, Response } from 'express';
-import supabase, { createAuthClient, createUserClient } from '../config/supabase.js';
 import { isEmail, cleanString } from '../utils/validate.js';
+import {
+    mysqlAuthRepo,
+    signupUser,
+    loginUser,
+    refreshSession,
+    logoutSession,
+    createEmailVerificationToken,
+    createPasswordResetToken,
+    verifyEmailWithToken,
+    resetPasswordWithToken,
+    publicUser,
+    AuthError,
+    DEFAULT_ROLE,
+} from '../services/authService.js';
+import { sendAuthEmail, emailConfigured } from '../services/emailService.js';
 
-// Roles are NEVER taken from the client or from user_metadata (both are
-// user-controlled). New accounts are always 'customer'; admins are promoted
-// out of band (SQL / setAdmin script) by someone with service-role access.
-const DEFAULT_ROLE = 'customer';
+const repo = mysqlAuthRepo;
+const clientUrl = () => (process.env.CLIENT_URL || 'https://dreamvoyagerg.com').replace(/\/$/, '');
 
-// @desc    Register a new user
+const handleAuthError = (res: Response, error: any, context: string) => {
+    if (error instanceof AuthError) {
+        return res.status(error.status).json({ error: error.message });
+    }
+    console.error(`${context} error:`, error);
+    return res.status(500).json({ error: 'Internal server error' });
+};
+
+// Best-effort verification email after signup; signup itself never fakes
+// or fails on email delivery. /resend-verification reports 503 honestly
+// when email is unconfigured.
+const sendVerification = async (userId: string, email: string): Promise<boolean> => {
+    if (!emailConfigured()) return false;
+    const token = await createEmailVerificationToken(repo, userId);
+    return sendAuthEmail(email, 'verify', `${clientUrl()}/verify-email?token=${token}`);
+};
+
+// @desc    Register a new user (always role 'customer')
 export const signup = async (req: Request, res: Response) => {
     const { email, password, fullName, phone } = req.body ?? {};
 
@@ -17,97 +46,33 @@ export const signup = async (req: Request, res: Response) => {
     if (phone !== undefined && cleanString(phone, 30, false) === null) {
         return res.status(400).json({ error: 'Invalid phone number' });
     }
-    if (typeof password !== 'string' || password.length < 8) {
+    if (typeof password !== 'string' || password.length < 8 || password.length > 200) {
         return res.status(400).json({ error: 'Password must be at least 8 characters' });
     }
 
     try {
-        // 1. Create user in Supabase Auth (isolated anon client, not service role)
-        const { data: authData, error: authError } = await createAuthClient().auth.signUp({
+        const { user, session } = await signupUser(repo, {
             email,
             password,
-            options: {
-                data: {
-                    full_name: fullName,
-                    phone: phone
-                }
-            }
+            fullName: cleanString(fullName, 120) as string,
+            phone: phone ? cleanString(phone, 30, false) : null,
         });
-
-        if (authError) {
-            return res.status(400).json({ error: authError.message });
-        }
-
-        if (!authData.user) {
-            return res.status(400).json({ error: 'User creation failed' });
-        }
-
-        // 2. Create profile in public.profiles table, always as customer.
-        //    Upsert-ignore so a retried signup does not fail on the PK.
-        const { error: profileError } = await supabase
-            .from('profiles')
-            .upsert(
-                [{
-                    id: authData.user.id,
-                    email: email,
-                    full_name: fullName,
-                    phone: phone,
-                    role: DEFAULT_ROLE
-                }],
-                { onConflict: 'id', ignoreDuplicates: true }
-            );
-
-        if (profileError) {
-            console.error('Profile creation failed:', profileError);
-            return res.status(500).json({ error: 'User created but profile setup failed' });
-        }
+        sendVerification(user.id, user.email)
+            .catch((err) => console.error('Verification email failed:', err));
 
         res.status(201).json({
             message: 'User registered successfully',
             user: {
-                id: authData.user.id,
-                email: authData.user.email,
+                id: user.id,
+                email: user.email,
                 role: DEFAULT_ROLE,
-                full_name: fullName
+                full_name: user.full_name,
             },
-            session: authData.session
+            session,
         });
-
     } catch (error: any) {
-        console.error('Signup error:', error);
-        res.status(500).json({ error: 'Internal server error' });
+        handleAuthError(res, error, 'Signup');
     }
-};
-
-// Fetch the caller's profile, creating a customer profile if missing
-// (e.g. first OAuth sign-in). Never derives role from user_metadata.
-const ensureProfile = async (token: string, user: any) => {
-    const userClient = createUserClient(token);
-
-    const { data: profile } = await userClient
-        .from('profiles')
-        .select('role, full_name, avatar_url, phone, email')
-        .eq('id', user.id)
-        .single();
-
-    if (profile) return profile;
-
-    const { data: newProfile, error: createError } = await userClient
-        .from('profiles')
-        .insert({
-            id: user.id,
-            email: user.email,
-            full_name: user.user_metadata?.full_name || user.email?.split('@')[0],
-            role: DEFAULT_ROLE
-        })
-        .select('role, full_name, avatar_url, phone, email')
-        .single();
-
-    if (createError) {
-        console.error('Failed to auto-create profile:', createError);
-        return null;
-    }
-    return newProfile;
 };
 
 // @desc    Authenticate user & get token
@@ -119,47 +84,39 @@ export const login = async (req: Request, res: Response) => {
     }
 
     try {
-        const { data, error } = await createAuthClient().auth.signInWithPassword({
-            email,
-            password
-        });
-
-        if (error || !data.session) {
-            return res.status(401).json({ error: 'Invalid email or password' });
-        }
-
-        const profile = await ensureProfile(data.session.access_token, data.user);
-        const effectiveRole = profile?.role || DEFAULT_ROLE;
-
+        const { user, session } = await loginUser(repo, email, password);
         res.json({
             message: 'Login successful',
-            user: {
-                id: data.user.id,
-                email: data.user.email,
-                role: effectiveRole,
-                full_name: profile?.full_name || data.user.user_metadata?.full_name,
-                avatar_url: profile?.avatar_url
-            },
-            session: data.session
+            user: publicUser(user),
+            session,
         });
-
     } catch (error: any) {
-        console.error('Login error:', error);
-        res.status(500).json({ error: 'Internal server error' });
+        handleAuthError(res, error, 'Login');
     }
 };
 
-// @desc    Logout user (revokes the caller's refresh token server-side)
+// @desc    Rotate a refresh token for a fresh session
+export const refresh = async (req: Request, res: Response) => {
+    const refreshToken = req.body?.refresh_token;
+    if (typeof refreshToken !== 'string' || !refreshToken || refreshToken.length > 500) {
+        return res.status(400).json({ error: 'refresh_token is required' });
+    }
+    try {
+        const { user, session } = await refreshSession(repo, refreshToken);
+        res.json({ message: 'Token refreshed', user: publicUser(user), session });
+    } catch (error: any) {
+        handleAuthError(res, error, 'Refresh');
+    }
+};
+
+// @desc    Logout user (revokes the refresh-token family server-side)
 export const logout = async (req: Request, res: Response) => {
     try {
-        const token = req.headers.authorization?.startsWith('Bearer ')
-            ? req.headers.authorization.slice('Bearer '.length)
-            : undefined;
-        if (token) {
-            await createUserClient(token).auth.signOut();
-        }
+        const refreshToken = req.body?.refresh_token;
+        await logoutSession(repo, typeof refreshToken === 'string' ? refreshToken : undefined);
         res.json({ message: 'Logged out successfully' });
     } catch (error) {
+        console.error('Logout error:', error);
         res.status(500).json({ error: 'Logout failed' });
     }
 };
@@ -167,23 +124,93 @@ export const logout = async (req: Request, res: Response) => {
 // @desc    Get current user profile
 export const getProfile = async (req: Request, res: Response) => {
     try {
-        const user = req.user;
-        const token = req.headers.authorization?.slice('Bearer '.length) || '';
-
-        const profile = await ensureProfile(token, user);
-        if (!profile) {
+        const user = await repo.findUserById(req.user.id);
+        if (!user) {
             return res.status(404).json({ error: 'Profile not found' });
         }
-
         res.json({
             user: {
-                ...profile,
                 id: user.id,
-                email: user.email
-            }
+                email: user.email,
+                role: user.role,
+                full_name: user.full_name,
+                phone: user.phone,
+                avatar_url: user.avatar_url,
+            },
         });
     } catch (error) {
         console.error('Get profile error:', error);
         res.status(500).json({ error: 'Internal server error' });
+    }
+};
+
+// @desc    Verify email with the token from the verification link
+export const verifyEmail = async (req: Request, res: Response) => {
+    const token = req.body?.token;
+    if (typeof token !== 'string' || !token || token.length > 500) {
+        return res.status(400).json({ error: 'Invalid or expired verification token' });
+    }
+    try {
+        await verifyEmailWithToken(repo, token);
+        res.json({ message: 'Email verified successfully' });
+    } catch (error: any) {
+        handleAuthError(res, error, 'Verify email');
+    }
+};
+
+// @desc    Resend the verification email (authenticated)
+export const resendVerification = async (req: Request, res: Response) => {
+    try {
+        if (!emailConfigured()) {
+            return res.status(503).json({ error: 'Email is not configured on the server' });
+        }
+        const sent = await sendVerification(req.user.id, req.user.email);
+        if (!sent) {
+            return res.status(503).json({ error: 'Verification email could not be sent' });
+        }
+        res.json({ message: 'Verification email sent' });
+    } catch (error) {
+        console.error('Resend verification error:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+};
+
+// @desc    Request a password-reset email. Response is identical whether
+// or not the account exists (no enumeration); 503 when email unconfigured.
+export const forgotPassword = async (req: Request, res: Response) => {
+    const { email } = req.body ?? {};
+    if (!isEmail(email)) {
+        return res.status(400).json({ error: 'Please provide a valid email' });
+    }
+    if (!emailConfigured()) {
+        return res.status(503).json({ error: 'Email is not configured on the server' });
+    }
+    try {
+        const user = await repo.findUserByEmail(email.toLowerCase());
+        if (user) {
+            const token = await createPasswordResetToken(repo, user.id);
+            await sendAuthEmail(user.email, 'reset', `${clientUrl()}/reset-password?token=${token}`);
+        }
+        res.json({ message: 'If an account exists for that email, a reset link has been sent' });
+    } catch (error) {
+        console.error('Forgot password error:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+};
+
+// @desc    Set a new password with a reset token (single-use, 1h)
+export const resetPassword = async (req: Request, res: Response) => {
+    const { token, password } = req.body ?? {};
+    if (typeof token !== 'string' || !token || token.length > 500) {
+        return res.status(400).json({ error: 'Invalid or expired reset token' });
+    }
+    if (typeof password !== 'string' || password.length < 8 || password.length > 200) {
+        return res.status(400).json({ error: 'Password must be at least 8 characters' });
+    }
+    try {
+        await resetPasswordWithToken(repo, token, password);
+        res.json({ message: 'Password updated successfully' });
+    } catch (error: any) {
+        handleAuthError(res, error, 'Reset password');
     }
 };

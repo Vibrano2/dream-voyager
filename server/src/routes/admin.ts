@@ -1,6 +1,7 @@
 import { Router } from 'express';
-import supabase from '../config/supabase.js';
+import { query, queryOne, execute, buildUpdate, normalizeRow, normalizeRows } from '../config/db.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
+import { listBookings } from '../services/bookingQueries.js';
 import { parsePagination, cleanString, cleanBoolean } from '../utils/validate.js';
 
 const router = Router();
@@ -8,42 +9,30 @@ const router = Router();
 // Middleware to ensure all routes here are admin-only
 router.use(requireAuth, requireRole(['admin']));
 
+// Never expose password_hash (or any future secret column) via the API.
+const SAFE_USER_COLUMNS = 'id, email, full_name, phone, role, avatar_url, email_verified_at, created_at, updated_at';
+const SETTINGS_BOOLEANS = ['maintenance_mode', 'allow_registration', 'require_email_verification'];
+
 // GET /api/admin/stats - Dashboard overview metrics
 router.get('/stats', async (req, res) => {
     try {
-        const { count: bookingsCount, error: bookingsError } = await supabase
-            .from('bookings')
-            .select('*', { count: 'exact', head: true });
-
-        const { count: usersCount, error: usersError } = await supabase
-            .from('profiles')
-            .select('*', { count: 'exact', head: true });
-
-        const { count: packagesCount, error: packagesError } = await supabase
-            .from('packages')
-            .select('*', { count: 'exact', head: true });
-
-        // Calculate total revenue (sum of payments with status 'success')
-        const { data: payments, error: paymentsError } = await supabase
-            .from('payments')
-            .select('amount')
-            .eq('status', 'SUCCESS');
-
-        if (bookingsError || usersError || packagesError || paymentsError) {
-            throw new Error('Error fetching stats');
-        }
-
-        const totalRevenue = payments?.reduce((sum: number, p: any) => sum + Number(p.amount), 0) || 0;
-
+        const row = await queryOne(
+            `SELECT
+                (SELECT COUNT(*) FROM bookings) AS bookings_count,
+                (SELECT COUNT(*) FROM profiles) AS users_count,
+                (SELECT COUNT(*) FROM packages) AS packages_count,
+                (SELECT COALESCE(SUM(amount), 0) FROM payments WHERE status = 'SUCCESS') AS revenue`
+        );
         res.json({
             stats: {
-                totalBookings: bookingsCount || 0,
-                totalUsers: usersCount || 0,
-                activePackages: packagesCount || 0,
-                totalRevenue
+                totalBookings: Number(row.bookings_count) || 0,
+                totalUsers: Number(row.users_count) || 0,
+                activePackages: Number(row.packages_count) || 0,
+                totalRevenue: Number(row.revenue) || 0
             }
         });
     } catch (error: any) {
+        console.error('Admin stats error:', error);
         res.status(500).json({ error: 'Internal server error' });
     }
 });
@@ -51,20 +40,10 @@ router.get('/stats', async (req, res) => {
 // GET /api/admin/bookings - List all bookings
 router.get('/bookings', async (req, res) => {
     try {
-        const { offset, rangeEnd } = parsePagination(req);
-        const { data, error } = await supabase
-            .from('bookings')
-            .select(`
-                *,
-                profiles:user_id (full_name, email),
-                packages:package_id (title)
-            `)
-            .order('created_at', { ascending: false })
-            .range(offset, rangeEnd);
-
-        if (error) throw error;
-        res.json(data);
+        const { limit, offset } = parsePagination(req);
+        res.json(await listBookings(null, limit, offset));
     } catch (error: any) {
+        console.error('Admin bookings error:', error);
         res.status(500).json({ error: 'Internal server error' });
     }
 });
@@ -72,22 +51,16 @@ router.get('/bookings', async (req, res) => {
 // PUT /api/admin/bookings/:id - Update booking status
 router.put('/bookings/:id', async (req, res) => {
     try {
-        const { id } = req.params;
         const { status } = req.body ?? {};
         if (!['PENDING', 'CONFIRMED', 'PAID', 'CANCELLED', 'COMPLETED'].includes(status)) {
             return res.status(400).json({ error: 'Invalid status' });
         }
-
-        const { data, error } = await supabase
-            .from('bookings')
-            .update({ status })
-            .eq('id', id)
-            .select()
-            .single();
-
-        if (error) throw error;
-        res.json(data);
+        await execute('UPDATE bookings SET status = ? WHERE id = ?', [status, req.params.id]);
+        const data = await queryOne('SELECT * FROM bookings WHERE id = ?', [req.params.id]);
+        if (!data) return res.status(404).json({ error: 'Booking not found' });
+        res.json(normalizeRow(data));
     } catch (error: any) {
+        console.error('Admin booking update error:', error);
         res.status(500).json({ error: 'Internal server error' });
     }
 });
@@ -95,16 +68,14 @@ router.put('/bookings/:id', async (req, res) => {
 // GET /api/admin/users - List all users
 router.get('/users', async (req, res) => {
     try {
-        const { offset, rangeEnd } = parsePagination(req);
-        const { data, error } = await supabase
-            .from('profiles')
-            .select('id, email, full_name, phone, role, avatar_url, created_at')
-            .order('created_at', { ascending: false })
-            .range(offset, rangeEnd);
-
-        if (error) throw error;
-        res.json(data);
+        const { limit, offset } = parsePagination(req);
+        const data = await query(
+            `SELECT ${SAFE_USER_COLUMNS} FROM profiles
+             ORDER BY created_at DESC LIMIT ${limit} OFFSET ${offset}`
+        );
+        res.json(normalizeRows(data));
     } catch (error: any) {
+        console.error('Admin users error:', error);
         res.status(500).json({ error: 'Internal server error' });
     }
 });
@@ -112,7 +83,6 @@ router.get('/users', async (req, res) => {
 // PUT /api/admin/users/:id - Update user role and/or profile fields
 router.put('/users/:id', async (req, res) => {
     try {
-        const { id } = req.params;
         const { role, full_name, phone } = req.body ?? {};
 
         const updates: Record<string, any> = {};
@@ -136,30 +106,15 @@ router.put('/users/:id', async (req, res) => {
             return res.status(400).json({ error: 'No editable fields provided' });
         }
 
-        const { data, error } = await supabase
-            .from('profiles')
-            .update(updates)
-            .eq('id', id)
-            .select()
-            .single();
-
-        if (error) throw error;
-
-        // Keep auth metadata in sync when the role changed (best effort;
-        // profiles.role is the source of truth for authorization).
-        try {
-            if (updates.role) {
-                await supabase.auth.admin.updateUserById(id, {
-                    user_metadata: { role: updates.role }
-                });
-            }
-        } catch (authError) {
-            console.warn('Failed to update auth.users metadata:', authError);
-            // Don't fail the request if just metadata update fails, as profile is source of truth for our API
-        }
-
-        res.json(data);
+        const { clause, params } = buildUpdate(updates);
+        await execute(`UPDATE profiles SET ${clause} WHERE id = ?`, [...params, req.params.id]);
+        const data = await queryOne(
+            `SELECT ${SAFE_USER_COLUMNS} FROM profiles WHERE id = ?`, [req.params.id]
+        );
+        if (!data) return res.status(404).json({ error: 'User not found' });
+        res.json(normalizeRow(data));
     } catch (error: any) {
+        console.error('Admin user update error:', error);
         res.status(500).json({ error: 'Internal server error' });
     }
 });
@@ -167,16 +122,12 @@ router.put('/users/:id', async (req, res) => {
 // GET /api/admin/settings - Get global settings
 router.get('/settings', async (req, res) => {
     try {
-        const { data, error } = await supabase
-            .from('settings')
-            .select('*')
-            .single();
-
-        if (error) throw error;
-        // Never return secret values, even to admins. Secrets live in env only.
-        const { paystack_secret_key, resend_api_key, ...safeSettings } = data ?? {};
-        res.json(safeSettings);
+        const data = await queryOne('SELECT * FROM settings WHERE id = 1 LIMIT 1');
+        if (!data) return res.status(404).json({ error: 'Settings not found' });
+        // Settings hold no secrets by design — those live in env only.
+        res.json(normalizeRow(data, SETTINGS_BOOLEANS));
     } catch (error: any) {
+        console.error('Admin settings error:', error);
         res.status(500).json({ error: 'Internal server error' });
     }
 });
@@ -184,9 +135,9 @@ router.get('/settings', async (req, res) => {
 // PUT /api/admin/settings - Update global settings
 router.put('/settings', async (req, res) => {
     try {
-        // Allowlist only. Secret keys (paystack_secret_key, resend_api_key)
-        // are deliberately NOT storable here — they belong in env vars and
-        // must never be persisted in the DB or returned to a browser.
+        // Allowlist only. Secret keys are deliberately NOT storable here —
+        // they belong in env vars and must never be persisted in the DB
+        // or returned to a browser.
         const allowedFields = [
             'site_name', 'site_email', 'support_email', 'currency',
             'paystack_public_key', 'maintenance_mode', 'allow_registration',
@@ -195,7 +146,7 @@ router.put('/settings', async (req, res) => {
         const updates: Record<string, any> = {};
         for (const field of allowedFields) {
             if (req.body?.[field] === undefined) continue;
-            const isBooleanField = ['maintenance_mode', 'allow_registration', 'require_email_verification'].includes(field);
+            const isBooleanField = SETTINGS_BOOLEANS.includes(field);
             const value = isBooleanField
                 ? cleanBoolean(req.body[field])
                 : cleanString(req.body[field], 500, false);
@@ -204,17 +155,16 @@ router.put('/settings', async (req, res) => {
             }
             updates[field] = value;
         }
+        if (Object.keys(updates).length === 0) {
+            return res.status(400).json({ error: 'No editable fields provided' });
+        }
 
-        const { data, error } = await supabase
-            .from('settings')
-            .update({ ...updates, updated_at: new Date() })
-            .eq('id', 1)
-            .select()
-            .single();
-
-        if (error) throw error;
-        res.json({ success: true, settings: data });
+        const { clause, params } = buildUpdate(updates);
+        await execute(`UPDATE settings SET ${clause} WHERE id = 1`, params);
+        const data = await queryOne('SELECT * FROM settings WHERE id = 1');
+        res.json({ success: true, settings: normalizeRow(data, SETTINGS_BOOLEANS) });
     } catch (error: any) {
+        console.error('Admin settings update error:', error);
         res.status(500).json({ error: 'Internal server error' });
     }
 });
@@ -222,21 +172,23 @@ router.put('/settings', async (req, res) => {
 // GET /api/admin/inquiries - Website leads (corporate/insurance/support)
 router.get('/inquiries', async (req, res) => {
     try {
-        const { offset, rangeEnd } = parsePagination(req);
-        let query = supabase
-            .from('inquiries')
-            .select('*')
-            .order('created_at', { ascending: false })
-            .range(offset, rangeEnd);
+        const { limit, offset } = parsePagination(req);
+        const where: string[] = [];
+        const params: any[] = [];
         if (typeof req.query.status === 'string' && req.query.status) {
-            query = query.eq('status', req.query.status);
+            where.push('status = ?');
+            params.push(req.query.status);
         }
         if (typeof req.query.type === 'string' && req.query.type) {
-            query = query.eq('type', req.query.type);
+            where.push('type = ?');
+            params.push(req.query.type);
         }
-        const { data, error } = await query;
-        if (error) throw error;
-        res.json(data);
+        const data = await query(
+            `SELECT * FROM inquiries ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
+             ORDER BY created_at DESC LIMIT ${limit} OFFSET ${offset}`,
+            params
+        );
+        res.json(normalizeRows(data));
     } catch (error: any) {
         console.error('Admin inquiries error:', error);
         res.status(500).json({ error: 'Internal server error' });
@@ -250,14 +202,10 @@ router.put('/inquiries/:id', async (req, res) => {
         if (!['NEW', 'CONTACTED', 'CLOSED'].includes(status)) {
             return res.status(400).json({ error: 'Invalid status' });
         }
-        const { data, error } = await supabase
-            .from('inquiries')
-            .update({ status })
-            .eq('id', req.params.id)
-            .select()
-            .single();
-        if (error) throw error;
-        res.json(data);
+        await execute('UPDATE inquiries SET status = ? WHERE id = ?', [status, req.params.id]);
+        const data = await queryOne('SELECT * FROM inquiries WHERE id = ?', [req.params.id]);
+        if (!data) return res.status(404).json({ error: 'Inquiry not found' });
+        res.json(normalizeRow(data));
     } catch (error: any) {
         console.error('Admin inquiry update error:', error);
         res.status(500).json({ error: 'Internal server error' });

@@ -23,8 +23,8 @@ import { requireAuth, requireRole } from './middleware/auth.js';
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-// Behind Render/Vercel the socket IP is the proxy's; without trust proxy the
-// rate limiter buckets every visitor together. Trust exactly one hop in
+// Behind cPanel Passenger the socket IP is the proxy's; without trust proxy
+// the rate limiter buckets every visitor together. Trust exactly one hop in
 // production (or when TRUST_PROXY=1), never blindly in local dev.
 if (process.env.NODE_ENV === 'production' || process.env.TRUST_PROXY === '1') {
     app.set('trust proxy', 1);
@@ -32,7 +32,7 @@ if (process.env.NODE_ENV === 'production' || process.env.TRUST_PROXY === '1') {
 
 // Fail closed in production instead of running with placeholder credentials.
 if (process.env.NODE_ENV === 'production') {
-    const required = ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY'];
+    const required = ['DB_HOST', 'DB_USER', 'DB_PASSWORD', 'DB_NAME', 'JWT_SECRET'];
     const missing = required.filter((name) => !process.env[name]);
     if (missing.length > 0) {
         throw new Error(`Missing required environment variables: ${missing.join(', ')}`);
@@ -93,6 +93,11 @@ const chatLimiter = rateLimit({
 });
 app.use('/api/auth/login', authLimiter);
 app.use('/api/auth/signup', authLimiter);
+app.use('/api/auth/refresh', authLimiter);
+app.use('/api/auth/forgot-password', authLimiter);
+app.use('/api/auth/reset-password', authLimiter);
+app.use('/api/auth/verify-email', authLimiter);
+app.use('/api/auth/resend-verification', authLimiter);
 app.use('/api/chat', chatLimiter);
 app.use('/api/inquiries', rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -122,6 +127,5 @@ app.get('/api/admin-dashboard', requireAuth, requireRole(['admin']), (req: Reque
 
 app.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);
-    console.log('Server updated: CORS Config v1.2');
-    // Trigger redeploy ensuring CORS for new Vercel domains
+    // Passenger (cPanel) passes PORT; app.listen on it is all it needs.
 });

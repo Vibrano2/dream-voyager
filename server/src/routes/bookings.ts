@@ -1,16 +1,16 @@
 import express, { Request, Response } from 'express';
-import supabase from '../config/supabase.js';
+import crypto from 'crypto';
+import { queryOne, execute, buildUpdate, normalizeRow } from '../config/db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { sendBookingConfirmation } from '../services/emailService.js';
 import { initializePayment, generatePaymentReference, ngnToKobo } from '../services/paystack.js';
 import { bookingPayableError } from '../services/bookingRules.js';
+import { listBookings, getBookingById } from '../services/bookingQueries.js';
 import { isEmail, cleanString, parsePagination } from '../utils/validate.js';
 
 const router = express.Router();
 
-// Helper function to generate booking reference
 const generateBookingReference = (): string => {
-    const timestamp = Date.now();
     const random = Math.floor(Math.random() * 999999);
     return `DV-${String(random).padStart(6, '0')}`;
 };
@@ -18,39 +18,13 @@ const generateBookingReference = (): string => {
 // GET /api/bookings - Get all bookings for the logged in user (or all if admin)
 router.get('/', requireAuth, async (req: Request, res: Response) => {
     try {
-        let query = supabase
-            .from('bookings')
-            .select(`
-                *,
-                packages (
-                    id,
-                    title,
-                    description,
-                    location,
-                    price,
-                    image_url,
-                    category
-                ),
-                profiles (
-                    id,
-                    full_name,
-                    email,
-                    phone
-                )
-            `)
-            .order('created_at', { ascending: false });
-
-        // If not admin, only show own bookings
-        if (req.role !== 'admin') {
-            query = query.eq('user_id', req.user.id);
-        }
-
-        const { offset, rangeEnd } = parsePagination(req);
-        const { data, error } = await query.range(offset, rangeEnd);
-
-        if (error) throw error;
+        const { limit, offset } = parsePagination(req);
+        const data = await listBookings(
+            req.role !== 'admin' ? req.user.id : null, limit, offset
+        );
         res.json(data);
     } catch (error: any) {
+        console.error('List bookings error:', error);
         res.status(500).json({ error: 'Internal server error' });
     }
 });
@@ -58,43 +32,16 @@ router.get('/', requireAuth, async (req: Request, res: Response) => {
 // GET /api/bookings/:id - Get specific booking details
 router.get('/:id', requireAuth, async (req: Request, res: Response) => {
     try {
-        const { id } = req.params;
-
-        const { data, error } = await supabase
-            .from('bookings')
-            .select(`
-                *,
-                packages (
-                    id,
-                    title,
-                    description,
-                    location,
-                    duration,
-                    price,
-                    image_url,
-                    category,
-                    inclusions,
-                    exclusions
-                ),
-                profiles (
-                    id,
-                    full_name,
-                    email,
-                    phone
-                )
-            `)
-            .eq('id', id)
-            .single();
-
-        if (error) throw error;
-
-        // Check if user owns this booking (unless admin)
+        const data = await getBookingById(String(req.params.id));
+        if (!data) {
+            return res.status(404).json({ error: 'Booking not found' });
+        }
         if (req.role !== 'admin' && data.user_id !== req.user.id) {
             return res.status(403).json({ error: 'Access denied' });
         }
-
         res.json(data);
     } catch (error: any) {
+        console.error('Get booking error:', error);
         res.status(500).json({ error: 'Internal server error' });
     }
 });
@@ -111,7 +58,7 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
         contact_phone,
         custom_price, // For flights or custom bookings
         booking_type = 'package' // 'package' or 'flight' or 'custom'
-    } = req.body;
+    } = req.body ?? {};
 
     try {
         const passengerCount = passengers === undefined ? 1 : Number(passengers);
@@ -144,33 +91,24 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
             return res.status(400).json({ error: 'Invalid contact_phone' });
         }
 
-        let basePrice = 0;
         let totalAmount = 0;
 
-        // 1. Validate package if package_id is provided
         if (package_id) {
-            const { data: packageData, error: packageError } = await supabase
-                .from('packages')
-                .select('*')
-                .eq('id', package_id)
-                .single();
-
-            if (packageError || !packageData) {
+            const packageData = await queryOne(
+                'SELECT * FROM packages WHERE id = ? LIMIT 1', [package_id]
+            );
+            if (!packageData) {
                 return res.status(404).json({ error: 'Package not found' });
             }
-
             if (!packageData.available) {
                 return res.status(400).json({ error: 'Package is not available' });
             }
-
-            basePrice = packageData.price;
-            totalAmount = basePrice * passengerCount;
+            totalAmount = Number(packageData.price) * passengerCount;
         } else if (custom_price !== undefined || booking_type === 'consultation') {
-            // For flights or custom bookings without a package, or free consultations
             // Custom prices are client-supplied estimates only. The booking
             // stays PENDING and cannot be paid until an admin confirms it
             // (see bookingRules.ts), at which point the price is reviewed.
-            basePrice = Number(custom_price) || 0;
+            const basePrice = Number(custom_price) || 0;
             if (booking_type !== 'consultation' && !(basePrice > 0)) {
                 return res.status(400).json({ error: 'custom_price must be a positive amount' });
             }
@@ -182,75 +120,54 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
             return res.status(400).json({ error: 'Either package_id or custom_price is required' });
         }
 
-        // 3. Generate unique booking reference
+        // Unique booking reference (retry on the unique-key race)
+        const bookingId = crypto.randomUUID();
         let bookingReference = generateBookingReference();
-
-        // Ensure uniqueness
-        let { data: existingBooking } = await supabase
-            .from('bookings')
-            .select('booking_reference')
-            .eq('booking_reference', bookingReference)
-            .single();
-
-        while (existingBooking) {
-            bookingReference = generateBookingReference();
-            const check = await supabase
-                .from('bookings')
-                .select('booking_reference')
-                .eq('booking_reference', bookingReference)
-                .single();
-            existingBooking = check.data;
+        for (let attempt = 0; attempt < 10; attempt++) {
+            try {
+                await execute(
+                    `INSERT INTO bookings
+                        (id, booking_reference, user_id, package_id, passengers, travel_date,
+                         total_amount, currency, status, passenger_details, special_requests,
+                         contact_email, contact_phone, booking_type)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, 'NGN', 'PENDING', ?, ?, ?, ?, ?)`,
+                    [
+                        bookingId, bookingReference, req.user.id, package_id || null,
+                        passengerCount,
+                        travel_date ? new Date(travel_date).toISOString().slice(0, 10) : null,
+                        totalAmount,
+                        JSON.stringify(passenger_details || []),
+                        special_requests || null,
+                        contact_email || null,
+                        contact_phone || null,
+                        booking_type,
+                    ]
+                );
+                break;
+            } catch (error: any) {
+                if (error?.code === 'ER_DUP_ENTRY' && attempt < 9) {
+                    bookingReference = generateBookingReference();
+                    continue;
+                }
+                throw error;
+            }
         }
 
-        // 4. Create Booking in DB
-        const { data: booking, error: bookingError } = await supabase
-            .from('bookings')
-            .insert([
-                {
-                    booking_reference: bookingReference,
-                    user_id: req.user.id,
-                    package_id: package_id || null,
-                    passengers: passengerCount,
-                    travel_date,
-                    total_amount: totalAmount,
-                    currency: 'NGN',
-                    status: 'PENDING',
-                    passenger_details: passenger_details || [],
-                    special_requests: special_requests || null,
-                    contact_email,
-                    contact_phone,
-                    booking_type // Insert booking type
-                }
-            ])
-            .select(`
-                *,
-                packages (
-                    id,
-                    title,
-                    description,
-                    location,
-                    price,
-                    image_url
-                )
-            `)
-            .single();
-
-        if (bookingError) throw bookingError;
-
-        // 5. Send confirmation email
-        const emailData = {
-            id: booking.id,
-            booking_reference: booking.booking_reference,
-            package_title: booking.packages?.title || `${booking_type.charAt(0).toUpperCase() + booking_type.slice(1)} Booking`,
-            travel_date: booking.travel_date,
-            passengers: booking.passengers,
-            total_amount: booking.total_amount
-        };
+        const booking = await getBookingById(bookingId);
 
         // Only ever email the account address — a client-supplied
         // contact_email would let anyone spam arbitrary inboxes.
         if (req.user.email) {
-            await sendBookingConfirmation(req.user.email, { ...emailData, paid: false });
+            await sendBookingConfirmation(req.user.email, {
+                id: booking.id,
+                booking_reference: booking.booking_reference,
+                package_title: booking.packages?.title ||
+                    `${booking_type.charAt(0).toUpperCase() + booking_type.slice(1)} Booking`,
+                travel_date: booking.travel_date,
+                passengers: booking.passengers,
+                total_amount: Number(booking.total_amount),
+                paid: false,
+            });
         }
 
         res.status(201).json({
@@ -267,21 +184,13 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
 // PUT /api/bookings/:id - Update booking (admin or owner)
 router.put('/:id', requireAuth, async (req: Request, res: Response) => {
     try {
-        const { id } = req.params;
+        const id = String(req.params.id);
         const body = req.body ?? {};
 
-        // Get existing booking
-        const { data: existingBooking, error: fetchError } = await supabase
-            .from('bookings')
-            .select('*')
-            .eq('id', id)
-            .single();
-
-        if (fetchError || !existingBooking) {
+        const existingBooking = await queryOne('SELECT * FROM bookings WHERE id = ? LIMIT 1', [id]);
+        if (!existingBooking) {
             return res.status(404).json({ error: 'Booking not found' });
         }
-
-        // Check permissions
         if (req.role !== 'admin' && existingBooking.user_id !== req.user.id) {
             return res.status(403).json({ error: 'Access denied' });
         }
@@ -301,25 +210,28 @@ router.put('/:id', requireAuth, async (req: Request, res: Response) => {
             !['PENDING', 'CONFIRMED', 'PAID', 'CANCELLED', 'COMPLETED'].includes(updates.status)) {
             return res.status(400).json({ error: 'Invalid status' });
         }
+        if (updates.travel_date !== undefined) {
+            if (updates.travel_date !== null && Number.isNaN(Date.parse(updates.travel_date))) {
+                return res.status(400).json({ error: 'Invalid travel_date' });
+            }
+            updates.travel_date = updates.travel_date
+                ? new Date(updates.travel_date).toISOString().slice(0, 10) : null;
+        }
         if (Object.keys(updates).length === 0) {
             return res.status(400).json({ error: 'No editable fields provided' });
         }
 
-        const { data, error } = await supabase
-            .from('bookings')
-            .update(updates)
-            .eq('id', id)
-            .select()
-            .single();
-
-        if (error) throw error;
+        const { clause, params } = buildUpdate(updates);
+        await execute(`UPDATE bookings SET ${clause} WHERE id = ?`, [...params, id]);
+        const data = await queryOne('SELECT * FROM bookings WHERE id = ?', [id]);
 
         res.json({
             success: true,
-            booking: data,
+            booking: normalizeRow(data),
             message: 'Booking updated successfully'
         });
     } catch (error: any) {
+        console.error('Update booking error:', error);
         res.status(500).json({ error: 'Internal server error' });
     }
 });
@@ -327,44 +239,28 @@ router.put('/:id', requireAuth, async (req: Request, res: Response) => {
 // DELETE /api/bookings/:id - Cancel booking
 router.delete('/:id', requireAuth, async (req: Request, res: Response) => {
     try {
-        const { id } = req.params;
-
-        // Get existing booking
-        const { data: existingBooking, error: fetchError } = await supabase
-            .from('bookings')
-            .select('*')
-            .eq('id', id)
-            .single();
-
-        if (fetchError || !existingBooking) {
+        const id = String(req.params.id);
+        const existingBooking = await queryOne('SELECT * FROM bookings WHERE id = ? LIMIT 1', [id]);
+        if (!existingBooking) {
             return res.status(404).json({ error: 'Booking not found' });
         }
-
-        // Check permissions
         if (req.role !== 'admin' && existingBooking.user_id !== req.user.id) {
             return res.status(403).json({ error: 'Access denied' });
         }
-
         if (req.role !== 'admin' && ['PAID', 'COMPLETED'].includes(existingBooking.status)) {
             return res.status(400).json({ error: 'Paid or completed bookings cannot be cancelled online; contact support' });
         }
 
-        // Update status to CANCELLED instead of deleting
-        const { data, error } = await supabase
-            .from('bookings')
-            .update({ status: 'CANCELLED' })
-            .eq('id', id)
-            .select()
-            .single();
-
-        if (error) throw error;
+        await execute("UPDATE bookings SET status = 'CANCELLED' WHERE id = ?", [id]);
+        const data = await queryOne('SELECT * FROM bookings WHERE id = ?', [id]);
 
         res.json({
             success: true,
             message: 'Booking cancelled successfully',
-            booking: data
+            booking: normalizeRow(data)
         });
     } catch (error: any) {
+        console.error('Cancel booking error:', error);
         res.status(500).json({ error: 'Internal server error' });
     }
 });
@@ -372,25 +268,11 @@ router.delete('/:id', requireAuth, async (req: Request, res: Response) => {
 // POST /api/bookings/:id/payment - Initialize payment for booking
 router.post('/:id/payment', requireAuth, async (req: Request, res: Response) => {
     try {
-        const { id } = req.params;
-
-        // Get booking details
-        const { data: booking, error: bookingError } = await supabase
-            .from('bookings')
-            .select(`
-                *,
-                packages (
-                    title
-                )
-            `)
-            .eq('id', id)
-            .single();
-
-        if (bookingError || !booking) {
+        const id = String(req.params.id);
+        const booking = await getBookingById(id);
+        if (!booking) {
             return res.status(404).json({ error: 'Booking not found' });
         }
-
-        // Check if user owns this booking
         if (booking.user_id !== req.user.id) {
             return res.status(403).json({ error: 'Access denied' });
         }
@@ -400,13 +282,10 @@ router.post('/:id/payment', requireAuth, async (req: Request, res: Response) => 
             return res.status(400).json({ error: payableError });
         }
 
-        // Generate payment reference
         const paymentReference = generatePaymentReference();
-
-        // Initialize Paystack payment
         const paymentData = await initializePayment({
             email: req.user.email,
-            amount: ngnToKobo(booking.total_amount),
+            amount: ngnToKobo(Number(booking.total_amount)),
             reference: paymentReference,
             callback_url: `${process.env.CLIENT_URL}/booking/confirm/${id}`,
             metadata: {
@@ -417,23 +296,20 @@ router.post('/:id/payment', requireAuth, async (req: Request, res: Response) => 
             }
         });
 
-        // Store payment record
-        await supabase.from('payments').insert([
-            {
-                booking_id: booking.id,
-                user_id: req.user.id,
-                amount: booking.total_amount,
-                currency: 'NGN',
-                payment_method: 'paystack',
-                payment_reference: paymentReference,
-                paystack_reference: paymentData.data.reference,
-                status: 'PENDING',
-                metadata: {
+        await execute(
+            `INSERT INTO payments
+                (id, booking_id, user_id, amount, currency, payment_method,
+                 payment_reference, paystack_reference, status, metadata)
+             VALUES (?, ?, ?, ?, 'NGN', 'paystack', ?, ?, 'PENDING', ?)`,
+            [
+                crypto.randomUUID(), booking.id, req.user.id, Number(booking.total_amount),
+                paymentReference, paymentData.data.reference,
+                JSON.stringify({
                     authorization_url: paymentData.data.authorization_url,
-                    access_code: paymentData.data.access_code
-                }
-            }
-        ]);
+                    access_code: paymentData.data.access_code,
+                }),
+            ]
+        );
 
         res.json({
             success: true,

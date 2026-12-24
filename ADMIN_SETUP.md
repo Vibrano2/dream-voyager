@@ -1,161 +1,81 @@
 # Admin Dashboard Setup Guide
 
+Dream Voyager runs on cPanel: React client in `public_html`, Express API
+as a cPanel Node.js (Passenger) app at same-origin `/api`, MySQL database,
+own auth (bcrypt + JWT). No Supabase.
+
 ## 🔐 Creating an Admin User
 
-Since your app uses Supabase authentication, you need to create an admin user in your Supabase database.
+Roles live in the `profiles.role` column and are never taken from the
+client. New signups are always `customer`.
 
-### Method 1: Via Supabase Dashboard (Recommended)
-
-1. **Go to Supabase Dashboard**
-   - Visit: https://supabase.com/dashboard
-   - Select your project: `envdukupdubtajuxexjv`
-
-2. **Create User**
-   - Navigate to: **Authentication** → **Users**
-   - Click **"Add user"** or **"Invite user"**
-   - Enter email and password
-   - Click **"Create user"**
-
-3. **Set Admin Role**
-   - Click on the newly created user
-   - Scroll to **"Raw User Meta Data"** section
-   - Add this JSON:
-   ```json
-   {
-     "role": "admin"
-   }
-   ```
-   - Click **"Save"**
-
-### Method 2: Via SQL Editor
-
-1. **Go to SQL Editor** in Supabase Dashboard
-2. **Run this query** (replace with your details):
+1. Sign up normally on the site with the admin email.
+2. Promote the account in phpMyAdmin (or Admin → Users once one admin exists):
 
 ```sql
--- First, create the user via Supabase Auth UI or API
--- Then update their role:
-UPDATE auth.users 
-SET raw_user_meta_data = jsonb_set(
-  COALESCE(raw_user_meta_data, '{}'::jsonb),
-  '{role}',
-  '"admin"'
-)
-WHERE email = 'admin@dreamvoyager.com';
+UPDATE profiles SET role = 'admin' WHERE email = 'you@dreamvoyagerg.com';
 ```
 
-### Method 3: Create Profile Entry
+3. Log in at `https://dreamvoyagerg.com/admin/login`.
 
-If you have a `profiles` table, also run:
+## 🌐 cPanel Deployment
 
-```sql
-INSERT INTO profiles (id, email, full_name, role)
-VALUES (
-  (SELECT id FROM auth.users WHERE email = 'admin@dreamvoyager.com'),
-  'admin@dreamvoyager.com',
-  'Admin User',
-  'admin'
-)
-ON CONFLICT (id) DO UPDATE
-SET role = 'admin';
-```
+### 1. Database
+- cPanel → MySQL Databases: create database + user, grant ALL on that DB.
+- phpMyAdmin → select DB → Import `server/database/mysql/schema.sql`.
+- Migrating existing Supabase data: `server/database/mysql/MIGRATION.md`.
 
-## 🚀 Accessing Admin Dashboard
+### 2. API (Node.js app)
+- Upload `server/` outside `public_html` (e.g. `~/dream-voyager-api`).
+- `npm install --omit=dev && npm run build` (startup file `dist/src/index.js`).
+- cPanel → Setup Node.js App: root = that folder, URL =
+  `dreamvoyagerg.com/api`, startup file as above.
+- Environment variables (Node.js app screen, restart after changes):
+  `DB_HOST=localhost`, `DB_PORT=3306`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`,
+  `JWT_SECRET` (long random), `PAYSTACK_SECRET_KEY`, `RESEND_API_KEY`,
+  `EMAIL_FROM`, `SUPPORT_EMAIL`, `CLIENT_URL=https://dreamvoyagerg.com`,
+  `NODE_ENV=production`. The server refuses to start in production
+  without the DB vars + `JWT_SECRET`.
 
-### Local Development
+### 3. Client
+- `cd client && npm run build` (no client env needed in production).
+- Upload `client/dist/` contents to `public_html`, keeping `.htaccess`
+  (SPA fallback + CSP/security headers). Directories 755, files 644 —
+  including `index.html` itself.
 
-1. **Start the dev server** (if not running):
-   ```bash
-   cd client
-   npm run dev
-   ```
+### 4. Verify
+- `https://dreamvoyagerg.com/api/packages` returns JSON (not HTML/500).
+- Signup → login → booking → Paystack test payment → booking PAID.
+- Admin login, Admin → Users/Bookings/Inquiries/Settings load.
+- Support form submission appears in Admin → Inquiries.
 
-2. **Navigate to Admin Login**:
-   - URL: http://localhost:5174/admin/login
-   - Or click "Agent Login" in the top bar
-
-3. **Login with admin credentials**:
-   - Email: `admin@dreamvoyager.com` (or your admin email)
-   - Password: Your admin password
-
-4. **Access Admin Dashboard**:
-   - After successful login, you'll be redirected to: http://localhost:5174/admin
-
-### Admin Dashboard Features
+## 🚀 Admin Dashboard Features
 
 - **Dashboard** (`/admin`) - Overview and statistics
 - **Bookings** (`/admin/bookings`) - Manage all bookings
 - **Packages** (`/admin/packages`) - Manage travel packages
-- **Users** (`/admin/users`) - Manage users
-- **Settings** (`/admin/settings`) - System settings
-
-## 🌐 cPanel Deployment
-
-### Building for Production
-
-1. **Build the React app**:
-   ```bash
-   cd client
-   npm run build
-   ```
-
-2. **Upload to cPanel**:
-   - Upload contents of `client/dist` folder to `public_html`
-   - Ensure `.htaccess` is configured for React Router
-
-### Backend Setup on cPanel
-
-1. **Upload server files**:
-   - Upload `server` folder to your hosting
-   - Install dependencies: `npm install`
-
-2. **Configure environment**:
-   - Create `.env` file with your Supabase credentials
-   - Set `CLIENT_URL` to your domain
-
-3. **Start Node.js app**:
-   - Use cPanel's Node.js app manager
-   - Set entry point to `server/index.js`
-   - Start the application
-
-### Access Admin Panel
-
-- Production URL: `https://yourdomain.com/admin/login`
+- **Users** (`/admin/users`) - Manage users and roles
+- **Inquiries** (`/admin/inquiries`) - Website leads
+- **Settings** (`/admin/settings`) - System settings (no secrets; env only)
 
 ## 🔒 Security Notes
 
-1. **Strong Password**: Use a strong password for admin account
-2. **HTTPS**: Always use HTTPS in production
-3. **Environment Variables**: Never commit `.env` files
-4. **Role Verification**: Admin routes check for `role: 'admin'`
-
-## 📝 Default Admin Credentials
-
-**For Testing Only:**
-- Email: `admin@dreamvoyager.com`
-- Password: Set this in Supabase when creating the user
-
-**Change these immediately in production!**
+1. **Strong admin password**; promote admins only via SQL/Admin → Users.
+2. **HTTPS** everywhere; MySQL must not be exposed remotely.
+3. **Secrets in env only** — never in the DB, client bundle, or git.
+4. **Rotate** `JWT_SECRET`/DB password if ever exposed; rotating
+   `JWT_SECRET` logs out access tokens (refresh still works).
 
 ## ❓ Troubleshooting
 
 ### "Access denied. Admin privileges required"
-- Check that user's `raw_user_meta_data` contains `"role": "admin"`
-- Verify in Supabase Dashboard → Authentication → Users
+- Check `profiles.role = 'admin'` for that email in phpMyAdmin.
+- Log out and back in after a role change.
+
+### API returns HTML instead of JSON
+- The Node app URL mapping (`/api`) or `.htaccess` SPA fallback is
+  swallowing API paths. Check the Node.js app is running and restart it.
 
 ### "Failed to login"
-- Check Supabase credentials in `.env`
-- Verify backend server is running
-- Check browser console for errors
-
-### Can't access admin routes
-- Ensure you're logged in with admin account
-- Clear browser cache and cookies
-- Check that `AdminLayout` is receiving user data
-
-## 🎯 Next Steps
-
-1. Create your admin user in Supabase
-2. Test login at `/admin/login`
-3. Verify access to all admin pages
-4. Customize admin dashboard as needed
+- Check DB env vars in the Node.js app screen; restart after changes.
+- Server logs: the Node app's stderr log in cPanel / `~/logs`.
