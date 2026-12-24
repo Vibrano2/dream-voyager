@@ -68,7 +68,10 @@ the Node app.
   `dreamvoyagerg.com/api`, startup file as above.
 - Environment variables (Node.js app screen, restart after changes):
   `DB_HOST=localhost`, `DB_PORT=3306`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`,
-  `JWT_SECRET` (long random), `PAYSTACK_SECRET_KEY`, `RESEND_API_KEY`,
+  `JWT_SECRET` (long random), `PAYSTACK_SECRET_KEY`,
+  `SMTP_HOST=mail.dreamvoyagerg.com`, `SMTP_PORT=465`, `SMTP_USER`,
+  `SMTP_PASSWORD` (cPanel mailbox `noreply@dreamvoyagerg.com`;
+  `RESEND_API_KEY` is the fallback if SMTP is unset),
   `EMAIL_FROM`, `SUPPORT_EMAIL`, `CLIENT_URL=https://dreamvoyagerg.com`,
   `NODE_ENV=production`. The server refuses to start in production
   without the DB vars + `JWT_SECRET`.

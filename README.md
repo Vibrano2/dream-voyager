@@ -17,7 +17,7 @@ the React build in `public_html`, the Express API as a cPanel Node.js
 
 ## ✨ Key Features
 - **Booking System**: Users can browse and book luxury travel packages.
-- **Inquiry Handling**: Built-in forms and email triggers (via Resend) for customer inquiries.
+- **Inquiry Handling**: Built-in forms and email triggers (cPanel SMTP, Resend fallback) for customer inquiries.
 - **Admin Dashboard**: Full CRM-style admin setup to manage bookings, packages, and users securely.
 - **AI Virtual Assistant**: A smart travel assistant (via `/api/chat`). *(Note: Fully functional when an OpenAI API key is provided; otherwise, it degrades gracefully into a demo/mock mode.)*
 
@@ -51,7 +51,8 @@ RESEND_API_KEY=your_resend_api_key
 NODE_ENV=development
 CLIENT_URL=http://localhost:5173
 OPENAI_API_KEY=your_openai_api_key_here
-# Optional: EMAIL_FROM (verified Resend sender), SUPPORT_EMAIL (inquiry
+# Email: SMTP_HOST/SMTP_USER/SMTP_PASSWORD (cPanel mailbox, preferred)
+# or RESEND_API_KEY fallback. Optional: EMAIL_FROM, SUPPORT_EMAIL (inquiry
 # alerts), OPENAI_CHAT_MODEL, TRUST_PROXY=1 behind a proxy outside production
 ```
 Run the server:
@@ -90,7 +91,8 @@ The app will be available at `http://localhost:5173`.
    run `npm install --omit=dev && npm run build`. cPanel → Setup Node.js App:
    application root = that folder, startup file = `dist/src/index.js`,
    application URL = `dreamvoyagerg.com/api`. Set env vars there
-   (`DB_*`, `JWT_SECRET`, `PAYSTACK_SECRET_KEY`, `RESEND_API_KEY`,
+   (`DB_*`, `JWT_SECRET`, `PAYSTACK_SECRET_KEY`, `SMTP_HOST`/`SMTP_USER`/`SMTP_PASSWORD`
+   (or `RESEND_API_KEY` fallback),
    `EMAIL_FROM`, `SUPPORT_EMAIL`, `CLIENT_URL=https://dreamvoyagerg.com`,
    `NODE_ENV=production`). Restart the app after env changes.
 3. **Client**: `cd client && npm run build`, upload `dist/` contents to

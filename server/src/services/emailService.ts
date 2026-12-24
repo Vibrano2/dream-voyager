@@ -1,9 +1,128 @@
 import { Resend } from 'resend';
+import nodemailer, { type Transporter } from 'nodemailer';
 import dotenv from 'dotenv';
 
 dotenv.config();
 
-const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
+// Email transport selection:
+//   1. SMTP (cPanel mailbox, $0) when SMTP_HOST + SMTP_USER + SMTP_PASSWORD set
+//   2. Resend when RESEND_API_KEY set
+//   3. Unconfigured — sends return false so callers fail honestly (503),
+//      never fake success.
+export type EmailTransportKind = 'smtp' | 'resend' | 'none';
+
+type Env = Record<string, string | undefined>;
+
+export interface SmtpConfig {
+  host: string;
+  port: number;
+  secure: boolean;
+  user: string;
+  pass: string;
+}
+
+export const smtpConfig = (env: Env = process.env): SmtpConfig | null => {
+  const host = env.SMTP_HOST?.trim();
+  const user = env.SMTP_USER?.trim();
+  const pass = env.SMTP_PASSWORD;
+  if (!host || !user || !pass) return null;
+  const parsedPort = Number.parseInt(env.SMTP_PORT ?? '', 10);
+  const port = Number.isInteger(parsedPort) && parsedPort > 0 ? parsedPort : 465;
+  // Implicit TLS on 465 by default; SMTP_SECURE=false forces STARTTLS (587),
+  // SMTP_SECURE=true forces implicit TLS on any port.
+  const secure = env.SMTP_SECURE === undefined ? port === 465 : env.SMTP_SECURE === 'true';
+  return { host, port, secure, user, pass };
+};
+
+export const selectEmailTransport = (env: Env = process.env): EmailTransportKind => {
+  if (smtpConfig(env)) return 'smtp';
+  if (env.RESEND_API_KEY) return 'resend';
+  return 'none';
+};
+
+export const emailConfigured = (env: Env = process.env): boolean =>
+  selectEmailTransport(env) !== 'none';
+
+const fromAddress = (env: Env = process.env): string =>
+  env.EMAIL_FROM?.trim() || 'Dream Voyager <noreply@dreamvoyagerg.com>';
+
+interface OutgoingMail {
+  to: string;
+  subject: string;
+  html: string;
+  replyTo?: string;
+  // Marketing mail only: one-click unsubscribe URL (RFC 8058). When set,
+  // List-Unsubscribe + List-Unsubscribe-Post headers are attached.
+  // Transactional mail (booking/auth) must NOT set this.
+  listUnsubscribeUrl?: string;
+}
+
+// RFC 8058 one-click headers for marketing mail.
+export const listUnsubscribeHeaders = (url: string): Record<string, string> => ({
+  'List-Unsubscribe': `<${url}>`,
+  'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+});
+
+// Cached transports, rebuilt if the relevant env changes.
+let cachedSmtp: { signature: string; transporter: Transporter } | null = null;
+let cachedResend: { key: string; client: Resend } | null = null;
+
+const sendMail = async (mail: OutgoingMail, env: Env = process.env): Promise<boolean> => {
+  const kind = selectEmailTransport(env);
+  try {
+    if (kind === 'smtp') {
+      const config = smtpConfig(env)!;
+      const signature = `${config.host}:${config.port}:${config.secure}:${config.user}`;
+      if (!cachedSmtp || cachedSmtp.signature !== signature) {
+        cachedSmtp = {
+          signature,
+          transporter: nodemailer.createTransport({
+            host: config.host,
+            port: config.port,
+            secure: config.secure,
+            auth: { user: config.user, pass: config.pass },
+          }),
+        };
+      }
+      await cachedSmtp.transporter.sendMail({
+        from: fromAddress(env),
+        to: mail.to,
+        replyTo: mail.replyTo,
+        subject: mail.subject,
+        html: mail.html,
+        headers: mail.listUnsubscribeUrl
+          ? listUnsubscribeHeaders(mail.listUnsubscribeUrl) : undefined,
+      });
+      return true;
+    }
+    if (kind === 'resend') {
+      const key = env.RESEND_API_KEY!;
+      if (!cachedResend || cachedResend.key !== key) {
+        cachedResend = { key, client: new Resend(key) };
+      }
+      const { error } = await cachedResend.client.emails.send({
+        from: fromAddress(env),
+        to: [mail.to],
+        replyTo: mail.replyTo,
+        subject: mail.subject,
+        html: mail.html,
+        headers: mail.listUnsubscribeUrl
+          ? listUnsubscribeHeaders(mail.listUnsubscribeUrl) : undefined,
+      });
+      if (error) {
+        console.error('[Email Service] Resend error:', error.message ?? 'send failed');
+        return false;
+      }
+      return true;
+    }
+    console.warn('[Email Service] No email transport configured (SMTP_* or RESEND_API_KEY). Skipping email.');
+    return false;
+  } catch (error) {
+    // Generic log only — never log credentials or full transport config.
+    console.error('[Email Service] Send failed:', error instanceof Error ? error.message : 'unknown error');
+    return false;
+  }
+};
 
 interface BookingDetails {
   id: string;
@@ -27,14 +146,8 @@ const escapeHtml = (value: unknown): string =>
 
 export const sendBookingConfirmation = async (email: string, bookingDetails: BookingDetails) => {
   try {
-    if (!process.env.RESEND_API_KEY || !resend) {
-      console.warn('[Email Service] RESEND_API_KEY not configured. Skipping email.');
-      return false;
-    }
-
-    const { data, error } = await resend.emails.send({
-      from: process.env.EMAIL_FROM || 'Dream Voyager <onboarding@resend.dev>',
-      to: [email],
+    return await sendMail({
+      to: email,
       subject: `${bookingDetails.paid ? 'Booking Confirmed' : 'Booking Received'} - ${escapeHtml(bookingDetails.booking_reference)}`,
       html: `
                 <!DOCTYPE html>
@@ -80,15 +193,8 @@ export const sendBookingConfirmation = async (email: string, bookingDetails: Boo
                 </html>
             `,
     });
-
-    if (error) {
-      console.error('[Email Service] Error:', error);
-      return false;
-    }
-
-    return true;
   } catch (error) {
-    console.error('[Email Service] Exception:', error);
+    console.error('[Email Service] Exception:', error instanceof Error ? error.message : 'unknown error');
     return false;
   }
 };
@@ -104,18 +210,17 @@ interface InquiryDetails {
 }
 
 // Notify the team about a new website inquiry. No-ops unless SUPPORT_EMAIL
-// and RESEND_API_KEY are configured; inquiries are stored regardless.
+// and an email transport are configured; inquiries are stored regardless.
 export const sendInquiryNotification = async (inquiry: InquiryDetails) => {
   const to = process.env.SUPPORT_EMAIL;
-  if (!to || !process.env.RESEND_API_KEY || !resend) return false;
+  if (!to || !emailConfigured()) return false;
 
   const detailRows = Object.entries(inquiry.details ?? {})
     .map(([key, value]) => `<p><strong>${escapeHtml(key)}:</strong> ${escapeHtml(value)}</p>`)
     .join('');
 
-  const { error } = await resend.emails.send({
-    from: process.env.EMAIL_FROM || 'Dream Voyager <onboarding@resend.dev>',
-    to: [to],
+  return sendMail({
+    to,
     replyTo: inquiry.email,
     subject: `[${inquiry.type}] ${inquiry.subject || 'New website inquiry'} — ${inquiry.name}`,
     html: `
@@ -130,28 +235,19 @@ export const sendInquiryNotification = async (inquiry: InquiryDetails) => {
       </div>
     `,
   });
-
-  if (error) {
-    console.error('[Email Service] Inquiry notification error:', error);
-    return false;
-  }
-  return true;
 };
 
-// Verification / password-reset emails. Returns false when Resend is not
+// Verification / password-reset emails. Returns false when no transport is
 // configured so callers can fail honestly (503) instead of faking success.
-export const emailConfigured = (): boolean => Boolean(process.env.RESEND_API_KEY && resend);
-
 export const sendAuthEmail = async (
   email: string,
   kind: 'verify' | 'reset',
   link: string
 ): Promise<boolean> => {
-  if (!emailConfigured() || !resend) return false;
+  if (!emailConfigured()) return false;
   const isVerify = kind === 'verify';
-  const { error } = await resend.emails.send({
-    from: process.env.EMAIL_FROM || 'Dream Voyager <onboarding@resend.dev>',
-    to: [email],
+  return sendMail({
+    to: email,
     subject: isVerify ? 'Verify your Dream Voyager email' : 'Reset your Dream Voyager password',
     html: `
       <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
@@ -162,9 +258,25 @@ export const sendAuthEmail = async (
         <p><a href="${escapeHtml(link)}">${escapeHtml(link)}</a></p>
       </div>`,
   });
-  if (error) {
-    console.error('[Email Service] Auth email error:', error);
+};
+
+// Marketing/newsletter mail. Requires the subscriber's one-click
+// unsubscribe URL — marketing mail without it must not be sent.
+// (No marketing sends exist yet; this is the seam they must use.)
+export const sendMarketingEmail = async (mail: {
+  to: string;
+  subject: string;
+  html: string;
+  unsubscribeUrl: string;
+}): Promise<boolean> => {
+  if (!mail.unsubscribeUrl) {
+    console.error('[Email Service] Refusing marketing email without unsubscribe URL');
     return false;
   }
-  return true;
+  return sendMail({
+    to: mail.to,
+    subject: mail.subject,
+    html: mail.html,
+    listUnsubscribeUrl: mail.unsubscribeUrl,
+  });
 };

@@ -47,7 +47,7 @@ const Packages = () => {
     });
 
     return (
-        <div className="pt-24 pb-16 container mx-auto px-4 min-h-screen">
+        <div className="pt-32 pb-16 container mx-auto px-4 min-h-screen">
             <div className="flex flex-col md:flex-row justify-between items-center mb-8 gap-6">
                 <div>
                     <h1 className="font-heading text-4xl font-bold mb-2">Our Travel Packages</h1>
