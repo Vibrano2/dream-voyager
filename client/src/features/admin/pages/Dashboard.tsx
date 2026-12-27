@@ -39,7 +39,7 @@ const AdminDashboard = () => {
     if (loading) return <div>Loading stats...</div>;
 
     const cards = [
-        { label: 'Total Revenue', value: stats.totalRevenue === null || stats.totalRevenue === undefined ? '—' : `₦${stats.totalRevenue.toLocaleString()}`, icon: DollarSign, color: 'bg-green-100 text-green-600' },
+        { label: 'Total Revenue', value: stats.totalRevenue === null || stats.totalRevenue === undefined ? '-' : `₦${stats.totalRevenue.toLocaleString()}`, icon: DollarSign, color: 'bg-green-100 text-green-600' },
         { label: 'Total Bookings', value: stats.totalBookings, icon: ShoppingBag, color: 'bg-blue-100 text-blue-600' },
         { label: 'Active Packages', value: stats.activePackages, icon: Activity, color: 'bg-indigo-100 text-indigo-600' },
         { label: 'Total Users', value: stats.totalUsers, icon: UsersIcon, color: 'bg-orange-100 text-orange-600' },

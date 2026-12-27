@@ -4,7 +4,7 @@
 // nothing loads and no Google request is made. When set, gtag loads with
 // every consent type denied by default, then the banner choice updates
 // analytics_storage (ad_storage / ad_user_data / ad_personalization stay
-// denied — this site runs no Google ads tags).
+// denied, this site runs no Google ads tags).
 
 declare global {
     interface Window {

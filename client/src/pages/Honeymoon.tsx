@@ -282,7 +282,7 @@ const Honeymoon = () => {
                         <div className="col-span-full text-center py-12">
                             <p className="text-slate-500 text-lg">
                                 {honeymoonPackages.length === 0
-                                    ? 'No honeymoon packages are available yet — contact support for a tailored quote.'
+                                    ? 'No honeymoon packages are available yet, contact support for a tailored quote.'
                                     : 'No honeymoon packages found matching your criteria.'}
                             </p>
                         </div>

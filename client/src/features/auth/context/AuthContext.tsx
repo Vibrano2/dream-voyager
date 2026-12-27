@@ -103,7 +103,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
                 refresh_token: localStorage.getItem('refresh_token') || undefined,
             });
         } catch {
-            // Already-expired token etc. — local logout still proceeds.
+            // Already-expired token etc., local logout still proceeds.
         }
         localStorage.removeItem('token');
         localStorage.removeItem('refresh_token');
@@ -142,7 +142,7 @@ export const useAuth = () => {
     return context;
 };
 
-// Admin scope check for rendering only — the server enforces scopes
+// Admin scope check for rendering only, the server enforces scopes
 // on every request regardless of what the UI shows. 'super' = all.
 export const hasAdminScope = (user: User | null, ...required: string[]): boolean =>
     !!user && user.role === 'admin' &&

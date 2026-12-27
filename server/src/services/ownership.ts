@@ -27,6 +27,6 @@ export const canAccessOwned = (
 
 // List scoping: returns the user_id a list query must be filtered to, or
 // null for "all rows" (only for admins holding the scope). A non-admin
-// always gets their own id back — never null, never someone else's.
+// always gets their own id back, never null, never someone else's.
 export const listScopeUserId = (actor: Actor, adminScope: AdminScope): string | null =>
     hasScope(actor.scopes, adminScope) ? null : actor.id;

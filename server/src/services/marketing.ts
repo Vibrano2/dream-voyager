@@ -62,7 +62,7 @@ export const sendMetaCapiEvent = async (
     const pixelId = env.META_PIXEL_ID?.trim();
     const accessToken = env.META_CAPI_ACCESS_TOKEN?.trim();
     if (!pixelId || !accessToken) {
-        console.debug('[marketing] Meta CAPI not configured (META_PIXEL_ID/META_CAPI_ACCESS_TOKEN unset) — event not sent');
+        console.debug('[marketing] Meta CAPI not configured (META_PIXEL_ID/META_CAPI_ACCESS_TOKEN unset), event not sent');
         return { sent: false, skipped: true, reason: 'meta-not-configured' };
     }
     try {
@@ -111,10 +111,10 @@ export const sendGoogleEnhancedConversion = async (
         env.GOOGLE_ADS_DEVELOPER_TOKEN?.trim()
     );
     if (!configured) {
-        console.debug('[marketing] Google Enhanced Conversions not configured (GOOGLE_ADS_* unset) — event not sent');
+        console.debug('[marketing] Google Enhanced Conversions not configured (GOOGLE_ADS_* unset), event not sent');
         return { sent: false, skipped: true, reason: 'google-not-configured' };
     }
     // Env present but the Ads API OAuth flow is not built; say so.
-    console.warn('[marketing] GOOGLE_ADS_* set but Enhanced Conversions upload is not implemented yet — event not sent');
+    console.warn('[marketing] GOOGLE_ADS_* set but Enhanced Conversions upload is not implemented yet, event not sent');
     return { sent: false, reason: 'google-not-implemented' };
 };

@@ -3,7 +3,7 @@ import type { HelmetOptions } from 'helmet';
 // Helmet configuration (checklist 06/08). The API serves JSON only.
 // - HSTS only in production (local dev is plain HTTP; sending HSTS
 //   there would pin localhost to HTTPS). preload stays off until every
-//   subdomain is confirmed HTTPS-only — the client .htaccess sends the
+//   subdomain is confirmed HTTPS-only, the client .htaccess sends the
 //   matching header for the static site.
 // - Referrer-Policy: no-referrer so unsubscribe/auth tokens in URLs
 //   can never leak to a third party via the Referer header.

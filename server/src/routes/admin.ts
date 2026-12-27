@@ -100,15 +100,15 @@ router.put('/users/:id', requireScope('users'), async (req, res) => {
             updates.role = role;
         }
         // Admin allocation is super-only: a 'users'-scope admin must not
-        // promote anyone (incl. themselves) to admin — that would mint
-        // a super via the legacy no-scope-rows path — nor demote an admin.
+        // promote anyone (incl. themselves) to admin, that would mint
+        // a super via the legacy no-scope-rows path, nor demote an admin.
         if (updates.role !== undefined && !hasScope(req.scopes, 'super')) {
             const target = await queryOne(
                 'SELECT role FROM profiles WHERE id = ? LIMIT 1', [req.params.id]
             );
             if (updates.role === 'admin' || target?.role === 'admin') {
                 return res.status(403).json({
-                    error: 'Only a super admin can change admin roles — use Admin → Admins'
+                    error: 'Only a super admin can change admin roles, use Admin → Admins'
                 });
             }
         }
@@ -144,7 +144,7 @@ router.get('/settings', requireScope('settings'), async (req, res) => {
     try {
         const data = await queryOne('SELECT * FROM settings WHERE id = 1 LIMIT 1');
         if (!data) return res.status(404).json({ error: 'Settings not found' });
-        // Settings hold no secrets by design — those live in env only.
+        // Settings hold no secrets by design, those live in env only.
         res.json(normalizeRow(data, SETTINGS_BOOLEANS));
     } catch (error: any) {
         console.error('Admin settings error:', error);
@@ -155,7 +155,7 @@ router.get('/settings', requireScope('settings'), async (req, res) => {
 // PUT /api/admin/settings - Update global settings
 router.put('/settings', requireScope('settings'), async (req, res) => {
     try {
-        // Allowlist only. Secret keys are deliberately NOT storable here —
+        // Allowlist only. Secret keys are deliberately NOT storable here -
         // they belong in env vars and must never be persisted in the DB
         // or returned to a browser.
         const allowedFields = [

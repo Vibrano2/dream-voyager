@@ -38,7 +38,7 @@ const getPool = (): Pool => {
 
 export type DbExecutor = Pick<Pool, 'execute'> | Pick<PoolConnection, 'execute'>;
 
-// Parameterized queries only — values are never interpolated into SQL.
+// Parameterized queries only, values are never interpolated into SQL.
 // (LIMIT/OFFSET are the one exception: mysql2 cannot bind them reliably
 // with prepared statements on all MariaDB versions, so callers pass
 // integers already clamped by parsePagination.)

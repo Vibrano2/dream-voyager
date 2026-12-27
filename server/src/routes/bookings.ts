@@ -158,7 +158,7 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
                     // launch30 migration not applied yet: keep bookings
                     // working on the legacy column set (no attribution).
                     if (insertError?.code !== 'ER_BAD_FIELD_ERROR') throw insertError;
-                    console.warn('[bookings] launch30 migration not applied yet — storing without attribution/consent');
+                    console.warn('[bookings] launch30 migration not applied yet, storing without attribution/consent');
                     await execute(
                         `INSERT INTO bookings
                             (id, booking_reference, user_id, package_id, passengers, travel_date,
@@ -180,7 +180,7 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
 
         const booking = await getBookingById(bookingId);
 
-        // Only ever email the account address — a client-supplied
+        // Only ever email the account address, a client-supplied
         // contact_email would let anyone spam arbitrary inboxes.
         if (req.user.email) {
             await sendBookingConfirmation(req.user.email, {
@@ -298,7 +298,7 @@ router.post('/:id/payment', requireAuth, async (req: Request, res: Response) => 
         if (!booking) {
             return res.status(404).json({ error: 'Booking not found' });
         }
-        // Owner only — not even a bookings-scope admin pays for another user.
+        // Owner only, not even a bookings-scope admin pays for another user.
         if (!isOwner(req.user.id, booking.user_id)) {
             return res.status(403).json({ error: 'Access denied' });
         }

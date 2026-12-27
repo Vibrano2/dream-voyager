@@ -83,7 +83,7 @@ router.post('/', async (req: Request, res: Response) => {
             );
         } catch (error) {
             if (!isMissingColumn(error)) throw error;
-            console.warn('[inquiries] launch30 migration not applied yet — storing without attribution/consent');
+            console.warn('[inquiries] launch30 migration not applied yet, storing without attribution/consent');
             await execute(
                 `INSERT INTO inquiries (id, type, name, email, phone, subject, message, details, status)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'NEW')`,
@@ -146,7 +146,7 @@ router.post('/newsletter', async (req: Request, res: Response) => {
             );
         } catch (error) {
             if (!isMissingColumn(error)) throw error;
-            console.warn('[newsletter] launch30 migration not applied yet — storing email only');
+            console.warn('[newsletter] launch30 migration not applied yet, storing email only');
             await execute(
                 'INSERT IGNORE INTO newsletter_subscribers (id, email) VALUES (?, ?)',
                 [crypto.randomUUID(), body.email.toLowerCase()]
@@ -186,7 +186,7 @@ const unsubscribeHandler = async (req: Request, res: Response) => {
     } catch (error) {
         if (isMissingColumn(error)) {
             // Migration not applied: no tokens exist yet, nothing to undo.
-            console.warn('[newsletter] unsubscribe before launch30 migration — no-op');
+            console.warn('[newsletter] unsubscribe before launch30 migration, no-op');
         } else {
             console.error('Unsubscribe error:', error);
             return wantsJson
@@ -204,7 +204,7 @@ const unsubscribePage = (ok: boolean): string => `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>${ok ? 'Unsubscribed' : 'Unsubscribe link problem'} — Dream Voyager</title></head>
+<title>${ok ? 'Unsubscribed' : 'Unsubscribe link problem'}, Dream Voyager</title></head>
 <body style="font-family: Arial, sans-serif; max-width: 560px; margin: 40px auto; padding: 0 20px; line-height: 1.6;">
 <h1>Dream Voyager</h1>
 ${ok

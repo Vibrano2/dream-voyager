@@ -90,7 +90,7 @@ const settleSuccessfulPayment = async (payment: any, paystackData: any, notifyEm
 /**
  * POST /api/payments/initialize
  * Initialize a payment for a booking. Amount is always the booking total
- * from the database — any client-supplied amount is ignored.
+ * from the database, any client-supplied amount is ignored.
  */
 router.post('/initialize', requireAuth, async (req: Request, res: Response) => {
     try {

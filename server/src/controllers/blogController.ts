@@ -7,7 +7,7 @@ import { cleanString, cleanBoolean, cleanStringArray, parsePagination } from '..
 
 const normalizeBlog = (row: any) => normalizeRow(row, ['published']);
 
-// Allowlisted, type-checked blog fields — raw bodies never reach the DB.
+// Allowlisted, type-checked blog fields, raw bodies never reach the DB.
 const sanitizeBlog = (body: any): Record<string, any> | null => {
     if (!body || typeof body !== 'object') return null;
     const out: Record<string, any> = {};

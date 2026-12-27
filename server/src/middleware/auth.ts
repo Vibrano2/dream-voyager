@@ -21,7 +21,7 @@ const bearerToken = (req: Request): string | undefined =>
         : undefined;
 
 // Verify the JWT, then load the user + role from the DB. Role NEVER comes
-// from the token or client input — profiles.role is the source of truth,
+// from the token or client input, profiles.role is the source of truth,
 // so a demoted admin loses access immediately.
 const authenticate = async (req: Request): Promise<'ok' | 'no-token' | 'invalid' | 'misconfigured'> => {
     const token = bearerToken(req);

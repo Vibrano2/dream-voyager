@@ -2,7 +2,7 @@
 // - TURNSTILE_SECRET_KEY set: every protected form must carry a valid
 //   turnstile_token; verification failure (incl. network error) fails
 //   closed.
-// - Unset: no-op — honeypot + rate limiting remain the protection, and
+// - Unset: no-op, honeypot + rate limiting remain the protection, and
 //   we log that honestly instead of pretending a captcha ran.
 // The site key is public and belongs to the client (TURNSTILE_SITE_KEY
 // there); only the secret lives here, in env, never in code.
@@ -29,7 +29,7 @@ export const verifyTurnstile = async (
 ): Promise<TurnstileResult> => {
     const secret = env.TURNSTILE_SECRET_KEY?.trim();
     if (!secret) {
-        console.debug('[Turnstile] TURNSTILE_SECRET_KEY unset — skipping verification (honeypot + rate limit only)');
+        console.debug('[Turnstile] TURNSTILE_SECRET_KEY unset, skipping verification (honeypot + rate limit only)');
         return { ok: true, skipped: true };
     }
     if (typeof token !== 'string' || !token || token.length > 2048) {

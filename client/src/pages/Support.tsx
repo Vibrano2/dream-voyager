@@ -9,7 +9,7 @@ import Turnstile from '../components/common/Turnstile';
 const FAQS = [
     {
         question: 'How does booking confirmation work?',
-        answer: 'For a listed package, you submit your booking details and are redirected to payment. For a custom flight, hotel or package request, our team reviews and confirms the final price first, and payment opens after that confirmation — you can follow the request in My Bookings.',
+        answer: 'For a listed package, you submit your booking details and are redirected to payment. For a custom flight, hotel or package request, our team reviews and confirms the final price first, and payment opens after that confirmation, you can follow the request in My Bookings.',
     },
     {
         question: 'When do I pay for a custom travel request?',
@@ -179,7 +179,7 @@ const Support = () => {
                             ></textarea>
                         </div>
                         {status === 'sent' && (
-                            <p role="status" className="text-green-600 text-sm font-medium">Message sent — our team will get back to you shortly.</p>
+                            <p role="status" className="text-green-600 text-sm font-medium">Message sent, our team will get back to you shortly.</p>
                         )}
                         {status === 'error' && (
                             <p role="alert" className="text-red-600 text-sm">{errorMessage}</p>
@@ -196,7 +196,7 @@ const Support = () => {
                 </div>
             </div>
 
-            {/* FAQ — visible text matches the FAQPage JSON-LD exactly */}
+            {/* FAQ, visible text matches the FAQPage JSON-LD exactly */}
             <section aria-labelledby="support-faq-heading" className="max-w-4xl mx-auto mt-16">
                 <h2 id="support-faq-heading" className="text-2xl font-heading font-bold mb-6 text-center">Frequently Asked Questions</h2>
                 <div className="space-y-4">

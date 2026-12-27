@@ -7,7 +7,7 @@ import { cleanString, cleanNumber, cleanBoolean, cleanStringArray, parsePaginati
 const PACKAGE_BOOLEANS = ['available', 'featured'];
 const normalizePackage = (row: any) => normalizeRow(row, PACKAGE_BOOLEANS);
 
-// Allowlisted, type-checked package fields — raw bodies never reach the DB.
+// Allowlisted, type-checked package fields, raw bodies never reach the DB.
 const sanitizePackage = (body: any): Record<string, any> | null => {
     if (!body || typeof body !== 'object') return null;
     const out: Record<string, any> = {};

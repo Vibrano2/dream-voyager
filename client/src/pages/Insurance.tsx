@@ -30,7 +30,7 @@ const Insurance = () => {
                 name: formData.name,
                 email: formData.email,
                 phone: formData.phone,
-                subject: `Travel insurance quote — ${formData.destination}`,
+                subject: `Travel insurance quote, ${formData.destination}`,
                 message: `Insurance quote request for ${formData.travelers} traveler(s) to ${formData.destination}.`,
                 details: {
                     destination: formData.destination,

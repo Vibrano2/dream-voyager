@@ -4,8 +4,8 @@ import { query, queryOne, execute, withTransaction, DbExecutor } from '../config
 // Multi-admin scoped roles. profiles.role stays the coarse gate
 // ('admin' | 'customer' | 'agent'); admin_scopes rows refine what an
 // admin may do. 'super' passes every scope check. Scopes are loaded
-// from the DB on every request (middleware/auth.ts) — never from JWT
-// claims — so revocation takes effect immediately.
+// from the DB on every request (middleware/auth.ts), never from JWT
+// claims, so revocation takes effect immediately.
 
 export const ADMIN_SCOPES = [
     'super',     // full access, incl. allocating other admins
@@ -25,7 +25,7 @@ export const isAdminScope = (value: unknown): value is AdminScope =>
 
 // Validate a client-supplied scopes array: allowlist only, deduped.
 // Returns null on any invalid entry (never silently drops a typo'd
-// scope — the caller must fix it).
+// scope, the caller must fix it).
 export const validateScopes = (input: unknown): AdminScope[] | null => {
     if (!Array.isArray(input) || input.length === 0) return null;
     const out: AdminScope[] = [];
@@ -47,7 +47,7 @@ export const hasAnyScope = (
 ): boolean => required.some((scope) => hasScope(scopes, scope));
 
 // Effective scopes for a profile. Legacy admins (role='admin' with no
-// admin_scopes rows — e.g. promoted before this feature, or the
+// admin_scopes rows, e.g. promoted before this feature, or the
 // migration has not run yet) are treated as 'super' so nobody is
 // locked out; the migration grants them an explicit 'super' row.
 // Allocation always writes explicit rows, and revoking demotes the
@@ -176,7 +176,7 @@ export const loadScopes = async (profileId: string, role: string): Promise<Admin
 const countSupers = (admins: AdminProfile[]): number =>
     admins.filter((a) => a.scopes.includes('super')).length;
 
-// POST /api/admin/admins — allocate scopes to an existing account.
+// POST /api/admin/admins, allocate scopes to an existing account.
 export const allocateAdmin = async (
     repo: AdminRepo,
     actor: { id: string },
@@ -190,7 +190,7 @@ export const allocateAdmin = async (
     const target = await repo.findUserByEmail(email);
     if (!target) {
         // No fake invite emails: the account must exist first.
-        throw new AdminError(404, 'No account with that email — they must sign up first, then allocate scopes');
+        throw new AdminError(404, 'No account with that email, they must sign up first, then allocate scopes');
     }
     await repo.applyAllocation({
         profileId: target.id,
@@ -208,7 +208,7 @@ export const allocateAdmin = async (
     return admins.find((a) => a.id === target.id) as AdminProfile;
 };
 
-// PUT /api/admin/admins/:id — replace an admin's scopes.
+// PUT /api/admin/admins/:id, replace an admin's scopes.
 export const updateAdminScopes = async (
     repo: AdminRepo,
     actor: { id: string },
@@ -247,7 +247,7 @@ export const updateAdminScopes = async (
     return updated.find((a) => a.id === target.id) as AdminProfile;
 };
 
-// DELETE /api/admin/admins/:id — revoke all scopes, demote to customer.
+// DELETE /api/admin/admins/:id, revoke all scopes, demote to customer.
 export const revokeAdmin = async (
     repo: AdminRepo,
     actor: { id: string },

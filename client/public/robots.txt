@@ -1,4 +1,4 @@
-# Dream Voyager — https://dreamvoyagerg.com
+# Dream Voyager, https://dreamvoyagerg.com
 # Public marketing pages are crawlable. Admin, API, account, booking and
 # payment areas are private and excluded for every crawler.
 #

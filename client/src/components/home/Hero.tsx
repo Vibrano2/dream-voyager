@@ -10,7 +10,7 @@ const categories = [
 ];
 
 // Honest hero: brand messaging only. No hardcoded prices, deals, ratings or
-// destination offers — real packages come from the API (see Home) and
+// destination offers, real packages come from the API (see Home) and
 // anything else starts as a conversation with the team via /support.
 const Hero = () => {
     return (
@@ -70,7 +70,7 @@ const Hero = () => {
                             </h2>
                             <p className="text-white/90 text-base md:text-lg mb-6">
                                 Tell us where you want to go and our team will put together
-                                real options for you — flights, stays, visas and full trips,
+                                real options for you, flights, stays, visas and full trips,
                                 confirmed before you pay.
                             </p>
                             <div className="flex flex-wrap items-center gap-4">
@@ -102,7 +102,7 @@ const Hero = () => {
                                 Have a trip in mind?
                             </h3>
                             <p className="text-white/85 text-sm mb-3">
-                                Share your destination and dates — we confirm live
+                                Share your destination and dates, we confirm live
                                 availability and the final price before any payment.
                             </p>
                             <span className="text-sm text-[#F49129] font-semibold flex items-center gap-2 group-hover:gap-3 transition-all">

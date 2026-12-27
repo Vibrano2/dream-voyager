@@ -7,7 +7,7 @@ dotenv.config();
 // Email transport selection:
 //   1. SMTP (cPanel mailbox, $0) when SMTP_HOST + SMTP_USER + SMTP_PASSWORD set
 //   2. Resend when RESEND_API_KEY set
-//   3. Unconfigured — sends return false so callers fail honestly (503),
+//   3. Unconfigured, sends return false so callers fail honestly (503),
 //      never fake success.
 export type EmailTransportKind = 'smtp' | 'resend' | 'none';
 
@@ -118,7 +118,7 @@ const sendMail = async (mail: OutgoingMail, env: Env = process.env): Promise<boo
     console.warn('[Email Service] No email transport configured (SMTP_* or RESEND_API_KEY). Skipping email.');
     return false;
   } catch (error) {
-    // Generic log only — never log credentials or full transport config.
+    // Generic log only, never log credentials or full transport config.
     console.error('[Email Service] Send failed:', error instanceof Error ? error.message : 'unknown error');
     return false;
   }
@@ -222,7 +222,7 @@ export const sendInquiryNotification = async (inquiry: InquiryDetails) => {
   return sendMail({
     to,
     replyTo: inquiry.email,
-    subject: `[${inquiry.type}] ${inquiry.subject || 'New website inquiry'} — ${inquiry.name}`,
+    subject: `[${inquiry.type}] ${inquiry.subject || 'New website inquiry'}, ${inquiry.name}`,
     html: `
       <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
         <h2>New ${escapeHtml(inquiry.type)} inquiry</h2>
@@ -261,7 +261,7 @@ export const sendAuthEmail = async (
 };
 
 // Marketing/newsletter mail. Requires the subscriber's one-click
-// unsubscribe URL — marketing mail without it must not be sent.
+// unsubscribe URL, marketing mail without it must not be sent.
 // (No marketing sends exist yet; this is the seam they must use.)
 export const sendMarketingEmail = async (mail: {
   to: string;

@@ -102,7 +102,7 @@ const Packages = () => {
                 <div className="text-center py-20 bg-slate-50 rounded-2xl">
                     <p className="text-slate-500 text-lg">
                         {allPackages.length === 0
-                            ? 'No packages are available yet — contact support and tell us where you want to go.'
+                            ? 'No packages are available yet, contact support and tell us where you want to go.'
                             : 'No packages found matching your criteria.'}
                     </p>
                     <button

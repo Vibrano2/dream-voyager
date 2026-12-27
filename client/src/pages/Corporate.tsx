@@ -63,7 +63,7 @@ const Corporate = () => {
                 name: formData.contactPerson,
                 email: formData.email,
                 phone: formData.phone,
-                subject: `Corporate travel inquiry — ${formData.companyName}`,
+                subject: `Corporate travel inquiry, ${formData.companyName}`,
                 message: formData.message || 'Corporate travel inquiry',
                 details: {
                     company: formData.companyName,

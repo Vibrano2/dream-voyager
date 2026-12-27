@@ -44,7 +44,7 @@ const BookingConfirmation = () => {
     const downloadReceipt = () => {
         if (!booking) return;
         const lines = [
-            'Dream Voyager — Booking Receipt',
+            'Dream Voyager, Booking Receipt',
             '================================',
             `Booking reference: ${booking.booking_reference}`,
             `Status: ${booking.status}`,
@@ -97,7 +97,7 @@ const BookingConfirmation = () => {
                                 {isPaid
                                     ? 'Your booking is confirmed and paid.'
                                     : isConfirmed
-                                        ? 'Your booking is confirmed — complete payment from My Bookings to finalize.'
+                                        ? 'Your booking is confirmed, complete payment from My Bookings to finalize.'
                                         : 'Our team will review your request and confirm the final price before payment.'}
                             </p>
                         </div>

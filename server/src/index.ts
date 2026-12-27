@@ -133,7 +133,7 @@ app.get('/api/admin-dashboard', requireAuth, requireScope('super'), (req: Reques
 });
 
 // Global error handler: unhandled errors are captured via the Sentry
-// seam (no-op without SENTRY_DSN) and answered generically — stack
+// seam (no-op without SENTRY_DSN) and answered generically, stack
 // traces and internals never reach the client.
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 app.use((err: any, req: Request, res: Response, _next: any) => {

@@ -202,7 +202,7 @@ const Footer = () => {
                             </form>
                             <Turnstile onToken={setTurnstileToken} />
                             {newsletterStatus === 'done' && (
-                                <p role="status" className="text-green-400 text-xs mt-2">Subscribed — welcome aboard!</p>
+                                <p role="status" className="text-green-400 text-xs mt-2">Subscribed, welcome aboard!</p>
                             )}
                             {newsletterStatus === 'error' && (
                                 <p role="alert" className="text-red-400 text-xs mt-2">Could not subscribe. Please check your email and try again.</p>

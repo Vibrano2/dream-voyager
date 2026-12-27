@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import api from '../../../services/api';
 import { useAuth } from '../../auth/context/AuthContext';
 
-// Scoped multi-admin allocation (super only — server enforces).
+// Scoped multi-admin allocation (super only, server enforces).
 // Allocate by email to an account that has already signed up.
 
 const ALL_SCOPES = [
@@ -131,7 +131,7 @@ const AdminAdmins = () => {
             <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-6">
                 <h3 className="font-bold text-lg mb-1">Allocate admin</h3>
                 <p className="text-sm text-slate-500 mb-4">
-                    The person must sign up first with this email — then allocate scopes here.
+                    The person must sign up first with this email, then allocate scopes here.
                     Every change is audit-logged.
                 </p>
                 <div className="flex flex-col gap-4">
