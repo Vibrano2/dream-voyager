@@ -92,7 +92,7 @@ export function fallbackReply(message: string): string {
 type ChatHistoryItem = { sender?: unknown; text?: unknown };
 type FetchImpl = typeof fetch;
 
-export const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash'; // 2.5-flash retired by Google (404), verified live 2026-12-30
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.1-flash-lite'; // fast lite model, ~1-3s live 2026-12-30; 3.8-flash was 503/high-demand and 15-45s. No thinkingConfig: thinkingBudget hangs or 400s on lite models.
 
 // Ask Gemini for a reply. Returns null on any failure (HTTP error,
 // timeout, malformed or empty response) so the caller can fall back to
@@ -116,7 +116,7 @@ export async function geminiReply(
     ];
 
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 45000);
+    const timeout = setTimeout(() => controller.abort(), 30000);
     try {
         const res = await fetchImpl(
             `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
@@ -129,7 +129,7 @@ export async function geminiReply(
                 body: JSON.stringify({
                     systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
                     contents,
-                    generationConfig: { maxOutputTokens: 1200, temperature: 0.7 },
+                    generationConfig: { maxOutputTokens: 800, temperature: 0.7 },
                 }),
                 signal: controller.signal,
             },
