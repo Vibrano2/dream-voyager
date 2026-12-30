@@ -92,7 +92,7 @@ export function fallbackReply(message: string): string {
 type ChatHistoryItem = { sender?: unknown; text?: unknown };
 type FetchImpl = typeof fetch;
 
-export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash'; // 2.5-flash retired by Google (404), verified live 2026-12-30
 
 // Ask Gemini for a reply. Returns null on any failure (HTTP error,
 // timeout, malformed or empty response) so the caller can fall back to
@@ -116,7 +116,7 @@ export async function geminiReply(
     ];
 
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 15000);
+    const timeout = setTimeout(() => controller.abort(), 45000);
     try {
         const res = await fetchImpl(
             `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
@@ -129,7 +129,7 @@ export async function geminiReply(
                 body: JSON.stringify({
                     systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
                     contents,
-                    generationConfig: { maxOutputTokens: 400, temperature: 0.7 },
+                    generationConfig: { maxOutputTokens: 1200, temperature: 0.7 },
                 }),
                 signal: controller.signal,
             },
