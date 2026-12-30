@@ -1,11 +1,11 @@
 import express, { Request, Response } from 'express';
-import OpenAI from 'openai';
 
 const router = express.Router();
 
-// Initialize OpenAI
-// Note: In production, ensure OPENAI_API_KEY is in your .env file
-// OpenAI initialization moved to request handler to support late-binding .env check
+// Dream Bot AI provider: Google AI (Gemini) generateContent REST API via
+// built-in fetch, no extra dependency. Set GEMINI_API_KEY (or the alias
+// GOOGLE_AI_API_KEY) in the server env. Without a key, or on any API
+// error, timeout or empty reply, the rule-based fallbackReply answers.
 
 // System prompt to give the AI context about Dream Voyager
 const SYSTEM_PROMPT = `
@@ -25,6 +25,8 @@ Guidelines:
 - Keep responses concise and easy to read.
 - Never use em dashes. Use commas, colons or hyphens.
 - If asked about prices, never invent a price or a price range. Packages are being prepared, and the team confirms the final price before payment. Refer them to https://dreamvoyagerg.com/packages and the support page for a quote.
+- Packages labelled DEMO on the site are preview examples only, not for sale. Never present a demo package or its example price as a real offer.
+- Link the relevant page or blog guide when it helps: /packages, /flights, /hotels, /visa, /study-visa, /honeymoon, /corporate, /support on dreamvoyagerg.com, and https://blog.dreamvoyagerg.com.
 - If you don't know something, ask them to contact our support team at info@dreamvoyagerg.com or https://dreamvoyagerg.com/support.
 - Do NOT make up fake flight schedules or specific visa guarantee promises.
 `;
@@ -33,7 +35,7 @@ const SUPPORT = 'info@dreamvoyagerg.com';
 const PHONE = '+234 9011 283 505';
 const SITE = 'https://dreamvoyagerg.com';
 
-// Rule-based replies used when OPENAI_API_KEY is not configured, so Dream Bot
+// Rule-based replies used when no Gemini key is configured, so Dream Bot
 // still helps instead of repeating a demo-mode message. Honest by design:
 // no invented prices, packages are being prepared, the team confirms the
 // final price before payment.
@@ -87,55 +89,101 @@ export function fallbackReply(message: string): string {
     return `I can help with that. To give you accurate options, please share your destination, travel dates and number of travellers. You can also send the details through our support page ${SITE}/support or by email to ${SUPPORT}, and the team will reply with a quote. The final price is always confirmed before you pay.`;
 }
 
-router.post('/', async (req: Request, res: Response) => {
+type ChatHistoryItem = { sender?: unknown; text?: unknown };
+type FetchImpl = typeof fetch;
+
+export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+
+// Ask Gemini for a reply. Returns null on any failure (HTTP error,
+// timeout, malformed or empty response) so the caller can fall back to
+// the rule-based reply. The bot must never show demo mode or a 500 for a
+// normal message.
+export async function geminiReply(
+    message: string,
+    history: ChatHistoryItem[] | undefined,
+    apiKey: string,
+    fetchImpl: FetchImpl = fetch,
+): Promise<string | null> {
+    const model = process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL;
+    const contents = [
+        ...(history || []).slice(-10)
+            .map((msg) => ({
+                role: msg?.sender === 'user' ? 'user' : 'model',
+                parts: [{ text: typeof msg?.text === 'string' ? msg.text.slice(0, 1000) : '' }],
+            }))
+            .filter((msg) => msg.parts[0].text),
+        { role: 'user', parts: [{ text: message }] },
+    ];
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
     try {
-        const { message, history } = req.body ?? {};
-
-        if (typeof message !== 'string' || !message.trim() || message.length > 1000) {
-            return res.status(400).json({ error: 'Message is required (max 1000 characters)' });
+        const res = await fetchImpl(
+            `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+            {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'x-goog-api-key': apiKey,
+                },
+                body: JSON.stringify({
+                    systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+                    contents,
+                    generationConfig: { maxOutputTokens: 400, temperature: 0.7 },
+                }),
+                signal: controller.signal,
+            },
+        );
+        if (!res.ok) {
+            console.warn(`Gemini chat request failed with status ${res.status}`);
+            return null;
         }
-        if (history !== undefined && !Array.isArray(history)) {
-            return res.status(400).json({ error: 'Invalid history' });
-        }
-
-        // Get API key at runtime to ensure all .env files are loaded
-        const apiKey = process.env.OPENAI_API_KEY || '';
-
-        // No AI key: answer with the rule-based fallback instead of a
-        // demo-mode dead end.
-        if (!apiKey) {
-            return res.json({ response: fallbackReply(message) });
-        }
-
-        const openai = new OpenAI({
-            apiKey: apiKey,
-        });
-
-        // Construct messages array for OpenAI
-        const messages: any[] = [
-            { role: "system", content: SYSTEM_PROMPT },
-            { role: "assistant", content: "Understood. I am ready to assist Dream Voyager customers with luxury travel inquiries, visa assistance, and package details." },
-            ...(history || []).slice(-10).map((msg: any) => ({
-                role: msg?.sender === 'user' ? 'user' : 'assistant',
-                content: typeof msg?.text === 'string' ? msg.text.slice(0, 1000) : ''
-            })).filter((msg: any) => msg.content),
-            { role: "user", content: message }
-        ];
-
-        const completion = await openai.chat.completions.create({
-            messages: messages,
-            model: process.env.OPENAI_CHAT_MODEL || "gpt-3.5-turbo",
-            max_tokens: 400,
-            temperature: 0.7,
-        });
-
-        const text = completion.choices[0].message.content;
-
-        res.json({ response: text });
-
+        const data: any = await res.json().catch(() => null);
+        const parts = data?.candidates?.[0]?.content?.parts;
+        const text = Array.isArray(parts)
+            ? parts.map((part: any) => (typeof part?.text === 'string' ? part.text : '')).join('').trim()
+            : '';
+        if (!text) return null;
+        // Owner rule: no em dashes in site copy, including bot replies.
+        return text.replace(/\s*—\s*/g, ', ');
     } catch (error) {
+        console.warn('Gemini chat request error, using fallback reply:', error instanceof Error ? error.name : 'unknown');
+        return null;
+    } finally {
+        clearTimeout(timeout);
+    }
+}
+
+// Full reply path: Gemini when a key is configured, rule-based fallback
+// otherwise or when Gemini fails.
+export async function chatReply(
+    message: string,
+    history: ChatHistoryItem[] | undefined,
+    fetchImpl: FetchImpl = fetch,
+): Promise<string> {
+    const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_API_KEY || '';
+    if (!apiKey) return fallbackReply(message);
+    const aiReply = await geminiReply(message, history, apiKey, fetchImpl);
+    return aiReply ?? fallbackReply(message);
+}
+
+router.post('/', async (req: Request, res: Response) => {
+    const { message, history } = req.body ?? {};
+
+    if (typeof message !== 'string' || !message.trim() || message.length > 1000) {
+        return res.status(400).json({ error: 'Message is required (max 1000 characters)' });
+    }
+    if (history !== undefined && !Array.isArray(history)) {
+        return res.status(400).json({ error: 'Invalid history' });
+    }
+
+    try {
+        const response = await chatReply(message, history);
+        return res.json({ response });
+    } catch (error) {
+        // Last-resort guard: a normal message always gets an answer.
         console.error('AI Chat Error:', error);
-        res.status(500).json({ error: 'Failed to generate response' });
+        return res.json({ response: fallbackReply(message) });
     }
 });
 

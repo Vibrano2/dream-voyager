@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fallbackReply } from '../src/routes/chat.js';
 
-// Dream Bot rule-based fallback (used when OPENAI_API_KEY is missing).
+// Dream Bot rule-based fallback (used when no Gemini key is configured).
 // Owner screenshot 2026-12-30: bot replied demo mode to everything.
 
 test('chat fallback: Dubai intent gives packages, visa guide and quote path', () => {

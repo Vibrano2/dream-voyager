@@ -83,7 +83,7 @@ const limiter = rateLimit({
 app.use('/api/', limiter);
 
 // Credential endpoints get a much stricter budget (brute-force protection),
-// and the public AI chat gets its own cap so it cannot drain the OpenAI bill.
+// and the public AI chat gets its own cap so it cannot drain the Gemini bill.
 const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 30,
