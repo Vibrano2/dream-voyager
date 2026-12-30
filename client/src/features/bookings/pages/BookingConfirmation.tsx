@@ -54,7 +54,7 @@ const BookingConfirmation = () => {
             booking.passengers ? `Passengers: ${booking.passengers}` : '',
             `Total: ${booking.currency || 'NGN'} ${Number(booking.total_amount || 0).toLocaleString()}`,
             '',
-            'Questions? info@dreamvoyagerg.com | +2349011DREAM VOY'
+            'Questions? info@dreamvoyagerg.com | +234 9011 283 505'
         ].filter(Boolean).join('\n');
 
         const blob = new Blob([lines], { type: 'text/plain;charset=utf-8' });
@@ -142,7 +142,7 @@ const BookingConfirmation = () => {
 
                             <div className="mt-6 p-4 bg-blue-50 rounded-lg">
                                 <p className="text-sm text-blue-800">
-                                    <strong>Need Help?</strong> Contact our support team at info@dreamvoyagerg.com or call +2349011DREAM VOY
+                                    <strong>Need Help?</strong> Contact our support team at info@dreamvoyagerg.com or call +234 9011 283 505
                                 </p>
                             </div>
                         </div>

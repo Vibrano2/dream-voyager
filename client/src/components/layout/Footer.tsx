@@ -167,7 +167,7 @@ const Footer = () => {
                             <li className="flex items-center gap-3">
                                 <Phone size={18} className="text-brand-skyblue flex-shrink-0" />
                                 <a href="tel:+2349011283505" className="text-gray-300 hover:text-brand-skyblue transition-colors text-sm">
-                                    +2349011DREAM VOY
+                                    +234 9011 283 505
                                 </a>
                             </li>
                             <li className="flex items-center gap-3">

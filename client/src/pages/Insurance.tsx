@@ -126,7 +126,7 @@ const Insurance = () => {
                                 Our support team is available 24/7 to help with claims and emergencies.
                             </p>
                             <a href="tel:+2349011283505" className="text-indigo-600 font-bold hover:underline">
-                                Call +2349011DREAM VOY
+                                Call +234 9011 283 505
                             </a>
                         </div>
                     </div>

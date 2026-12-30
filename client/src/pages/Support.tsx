@@ -21,7 +21,7 @@ const FAQS = [
     },
     {
         question: 'How do I contact Dream Voyager?',
-        answer: 'Email info@dreamvoyagerg.com, call +2349011DREAM VOY, or send a message using the form on this page.',
+        answer: 'Email info@dreamvoyagerg.com, call +234 9011 283 505, or send a message using the form on this page.',
     },
     {
         question: 'How do I unsubscribe from the newsletter?',
@@ -96,7 +96,7 @@ const Support = () => {
                             <div>
                                 <h3 className="font-bold text-gray-800">Phone</h3>
                                 <p className="text-gray-600 mb-1">Call us about your booking or trip.</p>
-                                <a href="tel:+2349011283505" className="text-brand-orange font-medium hover:underline">+2349011DREAM VOY</a>
+                                <a href="tel:+2349011283505" className="text-brand-orange font-medium hover:underline">+234 9011 283 505</a>
                             </div>
                         </div>
 

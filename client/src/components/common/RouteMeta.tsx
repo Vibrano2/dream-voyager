@@ -24,7 +24,7 @@ const ROUTES: Record<string, { title: string; description: string }> = {
     '/insurance': { title: 'Travel Insurance | Dream Voyager', description: 'Request a travel insurance quote from Dream Voyager.' },
     '/about': { title: 'About | Dream Voyager', description: 'About Dream Voyager, a travel agency helping you plan packages, flights, hotels and visa assistance.' },
     '/blog': { title: 'Travel Blog | Dream Voyager', description: 'Travel tips, destination guides and stories from Dream Voyager.' },
-    '/support': { title: 'Support / Contact | Dream Voyager', description: 'Contact Dream Voyager support at info@dreamvoyagerg.com or +2349011DREAM VOY, or send a message.' },
+    '/support': { title: 'Support / Contact | Dream Voyager', description: 'Contact Dream Voyager support at info@dreamvoyagerg.com or +234 9011 283 505, or send a message.' },
     '/privacy': { title: 'Privacy Policy | Dream Voyager', description: 'How Dream Voyager collects, uses and protects your personal information.' },
     '/terms': { title: 'Terms of Service | Dream Voyager', description: 'Dream Voyager terms of service.' },
     '/cookies': { title: 'Cookie Policy | Dream Voyager', description: 'How Dream Voyager uses cookies and similar technologies, and how consent and Global Privacy Control are honoured.' },
