@@ -2,11 +2,11 @@ import { useEffect, useState, type ComponentType } from 'react';
 import { Link } from 'react-router-dom';
 import { effectiveConsent, hasGpcSignal, setConsent, CONSENT_EVENT, type ConsentChoice } from '../../lib/consent';
 import { promoteAttribution, clearPersistedAttribution } from '../../lib/attribution';
-import { initGoogleAnalytics, updateGoogleConsent } from '../../lib/analytics';
+import { initGoogleAnalytics, updateGoogleConsent, loadGoogleAdSense } from '../../lib/analytics';
 
-// Consent gate for non-essential analytics.
-// - Vercel Analytics / Speed Insights are lazy-imported ONLY after accept;
-//   on reject or a Global Privacy Control signal they never load.
+// Consent gate for non-essential analytics and advertising.
+// - Vercel Analytics / Speed Insights and Google AdSense load ONLY after
+//   accept; on reject or a Global Privacy Control signal they never load.
 // - GA (if VITE_GA_MEASUREMENT_ID is set) loads with Consent Mode defaults
 //   denied and is updated from the banner choice.
 // - GPC auto-rejects: no banner is shown and the choice is recorded.
@@ -32,6 +32,7 @@ const ConsentBanner = () => {
         if (choice?.analytics) {
             promoteAttribution();
             updateGoogleConsent(true);
+            loadGoogleAdSense();
             let cancelled = false;
             import('@vercel/analytics/react').then((m) => {
                 if (!cancelled) setAnalytics(() => m.Analytics as ComponentType);
@@ -65,7 +66,8 @@ const ConsentBanner = () => {
                     <div className="container mx-auto px-4 py-4 flex flex-col md:flex-row md:items-center gap-4">
                         <p className="text-sm text-slate-200 flex-1">
                             We use essential storage to run this site. With your permission we also use
-                            analytics to understand how the site is used. See our{' '}
+                            analytics and advertising cookies (including Google AdSense) to understand how
+                            the site is used and to show ads. See our{' '}
                             <Link to="/cookies" className="underline hover:text-brand-skyblue">Cookie Policy</Link>{' '}
                             and <Link to="/privacy" className="underline hover:text-brand-skyblue">Privacy Policy</Link>.
                         </p>
@@ -78,7 +80,7 @@ const ConsentBanner = () => {
                                         onChange={(e) => setAnalyticsToggle(e.target.checked)}
                                         className="w-5 h-5 accent-[#F49129]"
                                     />
-                                    Analytics (non-essential)
+                                    Analytics and advertising, including Google AdSense (non-essential)
                                 </label>
                                 <button
                                     type="button"
@@ -102,7 +104,7 @@ const ConsentBanner = () => {
                                     onClick={() => decide(true)}
                                     className="min-h-[44px] px-5 rounded-full bg-brand-orange hover:bg-[#d67a1f] font-semibold text-sm"
                                 >
-                                    Accept analytics
+                                    Accept analytics and ads
                                 </button>
                                 <button
                                     type="button"

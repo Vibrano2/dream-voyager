@@ -23,6 +23,15 @@ const Footer = () => {
     const [newsletterStatus, setNewsletterStatus] = useState<'idle' | 'sending' | 'done' | 'error'>('idle');
     const [turnstileToken, setTurnstileToken] = useState('');
 
+    const reopenCookieSettings = () => {
+        try {
+            localStorage.removeItem('dv-consent-v1');
+        } catch {
+            /* storage unavailable: reload still reopens the banner where possible */
+        }
+        window.location.reload();
+    };
+
     const handleSubscribe = async (e: React.FormEvent) => {
         e.preventDefault();
         setNewsletterStatus('sending');
@@ -42,7 +51,7 @@ const Footer = () => {
                     {/* Company Info */}
                     <div>
                         <img
-                            src="/logo.png"
+                            src="/logo-small.webp"
                             alt="Dream Voyager"
                             width={1024}
                             height={682}
@@ -181,7 +190,7 @@ const Footer = () => {
                         {/* Newsletter */}
                         <div className="mt-6">
                             <h4 className="font-medium mb-2 text-sm">Subscribe to Newsletter</h4>
-                            <form className="flex gap-2" onSubmit={handleSubscribe}>
+                            <form className="flex gap-2 min-w-0" onSubmit={handleSubscribe}>
                                 <label htmlFor="newsletter-email" className="sr-only">Email address for newsletter</label>
                                 <input
                                     id="newsletter-email"
@@ -190,7 +199,7 @@ const Footer = () => {
                                     value={newsletterEmail}
                                     onChange={(e) => setNewsletterEmail(e.target.value)}
                                     placeholder="Your email"
-                                    className="flex-1 px-3 py-2 rounded-lg bg-white/10 border border-white/20 text-white placeholder-gray-400 text-sm focus:outline-none focus:border-brand-skyblue"
+                                    className="flex-1 min-w-0 px-3 py-2 rounded-lg bg-white/10 border border-white/20 text-white placeholder-gray-400 text-sm focus:outline-none focus:border-brand-skyblue"
                                 />
                                 <button
                                     type="submit"
@@ -219,7 +228,7 @@ const Footer = () => {
                         <p className="text-gray-400 text-sm">
                             © {new Date().getFullYear()} Dream Voyager. All rights reserved. <span className="opacity-50 ml-2 text-xs">v1.1 (Prod)</span>
                         </p>
-                        <div className="flex gap-6">
+                        <div className="flex flex-wrap justify-center gap-6">
                             <Link to="/privacy" className="text-gray-400 hover:text-brand-skyblue transition-colors text-sm">
                                 Privacy Policy
                             </Link>
@@ -229,6 +238,16 @@ const Footer = () => {
                             <Link to="/cookies" className="text-gray-400 hover:text-brand-skyblue transition-colors text-sm">
                                 Cookie Policy
                             </Link>
+                            <Link to="/refund" className="text-gray-400 hover:text-brand-skyblue transition-colors text-sm">
+                                Refund Policy
+                            </Link>
+                            <button
+                                type="button"
+                                onClick={reopenCookieSettings}
+                                className="text-gray-400 hover:text-brand-skyblue transition-colors text-sm"
+                            >
+                                Cookie settings
+                            </button>
                         </div>
                     </div>
                 </div>

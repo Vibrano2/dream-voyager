@@ -77,7 +77,7 @@ const Insurance = () => {
                     </div>
                     <h1 className="font-heading text-4xl md:text-6xl font-bold mb-4">Travel with Confidence</h1>
                     <p className="text-lg text-indigo-100 max-w-2xl mx-auto">
-                        Comprehensive travel insurance plans to protect you and your loved ones from the unexpected.
+                        Ask us for a travel insurance quote. Cover is provided by a partner insurer, and the policy terms, limits and exclusions apply.
                     </p>
                 </div>
             </div>
@@ -85,9 +85,9 @@ const Insurance = () => {
             <div className="container mx-auto px-4 -mt-10 relative z-10">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-16">
                     {[
-                        { icon: Umbrella, title: "Medical Coverage", desc: "Emergency medical expenses and evacuation" },
-                        { icon: AlertCircle, title: "Trip Cancellation", desc: "Reimbursement for non-refundable costs" },
-                        { icon: FileText, title: "Lost Baggage", desc: "Coverage for lost, stolen or damaged luggage" }
+                        { icon: Umbrella, title: "Medical Cover Options", desc: "Some policies may cover emergency medical expenses and evacuation. Check the quote terms." },
+                        { icon: AlertCircle, title: "Trip Cancellation Options", desc: "Some policies may reimburse certain non-refundable costs. Terms and exclusions apply." },
+                        { icon: FileText, title: "Baggage Cover Options", desc: "Some policies may cover lost, stolen or damaged luggage up to policy limits." }
                     ].map((item, idx) => (
                         <div key={idx} className="bg-white p-6 rounded-2xl shadow-xl text-center border border-slate-100">
                             <div className="w-12 h-12 bg-indigo-100 text-indigo-600 rounded-xl flex items-center justify-center mx-auto mb-4">
@@ -105,11 +105,11 @@ const Insurance = () => {
                         <h2 className="font-heading text-3xl font-bold mb-6">Why Do You Need Travel Insurance?</h2>
                         <div className="space-y-6">
                             {[
-                                "Unexpected illness or injury abroad",
-                                "Flight cancellations or severe delays",
-                                "Lost or stolen passport and travel documents",
-                                "Legal liability protection",
-                                "24/7 Global emergency assistance"
+                                "Possible cover for unexpected illness or injury abroad, subject to policy terms",
+                                "Possible cover for flight cancellations or severe delays, subject to policy terms",
+                                "Possible cover for lost or stolen travel documents, subject to policy terms",
+                                "Possible legal liability cover, subject to policy terms",
+                                "Emergency assistance may be included in some policies, check your quote"
                             ].map((item, i) => (
                                 <div key={i} className="flex items-center gap-3">
                                     <CheckCircle2 size={20} className="text-green-500 flex-shrink-0" />
@@ -118,12 +118,18 @@ const Insurance = () => {
                             ))}
                         </div>
 
+                        <p className="mt-8 text-sm text-slate-600">
+                            Dream Voyager does not underwrite insurance. Any quote is provided by a partner insurer,
+                            and cover, limits, exclusions, excesses and claims are governed by that insurer's policy
+                            wording. Please read the policy before you buy.
+                        </p>
+
                         <div className="mt-8 bg-indigo-50 p-6 rounded-2xl border border-indigo-100">
                             <h4 className="font-bold text-indigo-900 mb-2 flex items-center gap-2">
-                                <Phone size={18} /> Need Immediate Assistance?
+                                <Phone size={18} /> Questions About a Quote?
                             </h4>
                             <p className="text-indigo-700 text-sm mb-4">
-                                Our support team is available 24/7 to help with claims and emergencies.
+                                Contact our team about a quote. Claims are handled by the insurer under the policy terms.
                             </p>
                             <a href="tel:+2349011283505" className="text-indigo-600 font-bold hover:underline">
                                 Call +234 9011 283 505
@@ -134,8 +140,8 @@ const Insurance = () => {
                     {/* Form Section */}
                     <div className="bg-white rounded-3xl shadow-lg border border-slate-100 overflow-hidden">
                         <div className="bg-slate-900 text-white p-6">
-                            <h3 className="font-heading text-xl font-bold">Get a Free Quote</h3>
-                            <p className="text-slate-400 text-sm">Fill details to get customized insurance plans</p>
+                            <h3 className="font-heading text-xl font-bold">Request a Quote</h3>
+                            <p className="text-slate-400 text-sm">Fill in your details and we will request a quote from a partner insurer. Policy terms apply.</p>
                         </div>
                         <form onSubmit={handleSubmit} className="p-6 space-y-4">
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

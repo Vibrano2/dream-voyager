@@ -6,43 +6,37 @@ const destinations = [
         id: 1,
         name: "Dubai",
         image: "https://images.unsplash.com/photo-1512453979798-5ea936a7fe48?auto=format&fit=crop&q=80&w=800",
-        description: "Experience luxury in the desert with futuristic architecture and shopping.",
-        packages: 12
+        description: "Experience luxury in the desert with futuristic architecture and shopping."
     },
     {
         id: 2,
         name: "Paris",
         image: "https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&q=80&w=800",
-        description: "The city of love, art, and fashion awaits your arrival.",
-        packages: 8
+        description: "The city of love, art, and fashion awaits your arrival."
     },
     {
         id: 3,
         name: "Bali",
         image: "https://images.unsplash.com/photo-1537996194471-e657df975ab4?auto=format&fit=crop&q=80&w=800",
-        description: "Tropical paradise with lush jungles, beaches, and vibrant culture.",
-        packages: 15
+        description: "Tropical paradise with lush jungles, beaches, and vibrant culture."
     },
     {
         id: 4,
         name: "Santorini",
         image: "https://images.unsplash.com/photo-1570077188670-e3a8d69ac5ff?auto=format&fit=crop&q=80&w=800",
-        description: "Iconic white buildings and breathtaking sunsets over the Aegean Sea.",
-        packages: 6
+        description: "Iconic white buildings and breathtaking sunsets over the Aegean Sea."
     },
     {
         id: 5,
         name: "London",
         image: "https://images.unsplash.com/photo-1513635269975-59663e0ac1ad?auto=format&fit=crop&q=80&w=800",
-        description: "Historic landmarks, modern culture, and royal experiences.",
-        packages: 10
+        description: "Historic landmarks, modern culture, and royal experiences."
     },
     {
         id: 6,
         name: "Kenya",
         image: "https://images.unsplash.com/photo-1516426122078-c23e76319801?auto=format&fit=crop&q=80&w=800",
-        description: "Witness the Great Migration and explore majestic wildlife.",
-        packages: 9
+        description: "Witness the Great Migration and explore majestic wildlife."
     }
 ];
 
@@ -67,7 +61,7 @@ const Destinations = () => {
                             <p className="text-white/90 mb-4 line-clamp-2">{dest.description}</p>
                             <div className="flex items-center justify-between">
                                 <span className="text-sm bg-white/20 backdrop-blur-sm px-3 py-1 rounded-full flex items-center gap-1">
-                                    <MapPin size={14} /> {dest.packages} Packages
+                                    <MapPin size={14} /> Ask for a quote
                                 </span>
                                 <Link to={`/packages?location=${dest.name}`} className="w-10 h-10 rounded-full bg-[#F49129] flex items-center justify-center hover:bg-white hover:text-[#F49129] transition-colors">
                                     <ArrowRight size={20} />

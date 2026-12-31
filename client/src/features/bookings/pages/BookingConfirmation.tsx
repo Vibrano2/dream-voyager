@@ -123,13 +123,13 @@ const BookingConfirmation = () => {
                                         <div className="w-6 h-6 bg-blue-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
                                             <span className="text-blue-600 font-bold text-xs">1</span>
                                         </div>
-                                        <p>A confirmation email has been sent to your registered email address with all booking details.</p>
+                                        <p>Keep your booking reference safe. Our team will confirm the next steps for this booking, and you can check its status in My Bookings.</p>
                                     </div>
                                     <div className="flex items-start gap-3">
                                         <div className="w-6 h-6 bg-blue-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
                                             <span className="text-blue-600 font-bold text-xs">2</span>
                                         </div>
-                                        <p>Our team will review your booking and send you the travel itinerary within 24 hours.</p>
+                                        <p>Our team will confirm availability and the final details with the supplier before any travel documents or itinerary are issued.</p>
                                     </div>
                                     <div className="flex items-start gap-3">
                                         <div className="w-6 h-6 bg-blue-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">

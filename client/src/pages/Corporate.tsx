@@ -15,26 +15,26 @@ const services: CorporateService[] = [
     {
         icon: Globe,
         title: "International Business Travel",
-        description: "Seamless global travel management for your executives and teams",
-        features: ["Multi-city itineraries", "Visa assistance", "24/7 travel support", "Preferred airline partnerships"]
+        description: "Travel planning help for your executives and teams",
+        features: ["Multi-city itineraries", "Visa assistance", "Travel support by phone and email", "Airline options checked for your route"]
     },
     {
         icon: Users,
         title: "Group Bookings",
         description: "Coordinated travel for conferences, meetings, and corporate events",
-        features: ["Volume discounts", "Dedicated coordinator", "Flexible cancellation", "Group check-in assistance"]
+        features: ["Group quote options", "A contact for your enquiry", "Cancellation terms checked first", "Group check-in guidance"]
     },
     {
         icon: BarChart3,
         title: "Expense Management",
-        description: "Streamlined reporting and budget control for corporate travel",
-        features: ["Detailed invoicing", "Spend analytics", "Budget tracking", "Automated reports"]
+        description: "Clear quotes and invoices for corporate travel",
+        features: ["Itemised quotes", "Invoice copies", "Budget discussion", "Booking records"]
     },
     {
         icon: Shield,
         title: "Travel Policy Compliance",
-        description: "Ensure all bookings align with your company's travel policies",
-        features: ["Policy enforcement", "Approval workflows", "Compliance reporting", "Custom rules"]
+        description: "Tell us your travel policy and we will quote within it where suppliers allow",
+        features: ["Policy notes on your enquiry", "Approval before payment", "Supplier terms explained", "Custom requests reviewed"]
     }
 ];
 
@@ -113,7 +113,7 @@ const Corporate = () => {
                             Elevate Your Business Travel
                         </h1>
                         <p className="text-lg text-blue-100 mb-8">
-                            Comprehensive travel management solutions designed for modern businesses
+                            description: "Travel planning and booking help designed for modern businesses"
                         </p>
                         <div className="flex flex-col sm:flex-row gap-4 justify-center">
                             <button className="bg-gradient-to-r from-blue-500 to-cyan-500 text-white px-8 py-4 rounded-full font-semibold hover:from-blue-600 hover:to-cyan-600 transition-all shadow-xl hover:shadow-2xl flex items-center justify-center gap-2">
@@ -132,10 +132,10 @@ const Corporate = () => {
             <div className="container mx-auto px-4 -mt-12 relative z-10 mb-20">
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
                     {[
-                        { value: "500+", label: "Corporate Clients" },
-                        { value: "50K+", label: "Trips Managed" },
-                        { value: "98%", label: "Client Satisfaction" },
-                        { value: "24/7", label: "Support Available" }
+                        { value: "Flights", label: "Route options and ticketing help" },
+                        { value: "Hotels", label: "Stays checked for your dates" },
+                        { value: "Visa", label: "Application guidance" },
+                        { value: "Groups", label: "Coordinated group quotes" }
                     ].map((stat, idx) => (
                         <div key={idx} className="bg-white rounded-2xl shadow-xl p-6 text-center border border-slate-100">
                             <p className="text-4xl font-bold text-blue-600 mb-2">{stat.value}</p>
@@ -181,16 +181,16 @@ const Corporate = () => {
                     <div className="text-center mb-12">
                         <h2 className="font-heading text-3xl md:text-4xl font-bold mb-4">Why Choose Dream Voyager?</h2>
                         <p className="text-slate-600 max-w-2xl mx-auto">
-                            We deliver value through efficiency, savings, and exceptional service
+                            We focus on clear quotes, confirmed availability and supplier terms explained up front
                         </p>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                         {[
-                            { icon: DollarSign, title: "Cost Savings", description: "Negotiated corporate rates and volume discounts" },
+                            { icon: DollarSign, title: "Clear Quotes", description: "Options and supplier terms explained before you approve payment" },
                             { icon: Clock, title: "Time Efficiency", description: "Streamlined booking and approval processes" },
-                            { icon: Headphones, title: "Dedicated Support", description: "Personal account manager for your company" },
-                            { icon: Zap, title: "Quick Response", description: "Fast turnaround for urgent travel needs" }
+                            { icon: Headphones, title: "Enquiry Support", description: "A named contact for your corporate travel enquiry" },
+                            { icon: Zap, title: "Clear Next Steps", description: "Tell us your deadline and we will confirm what is possible" }
                         ].map((benefit, idx) => (
                             <div key={idx} className="bg-white rounded-2xl p-6 shadow-lg border border-slate-100 text-center">
                                 <div className="w-14 h-14 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-xl flex items-center justify-center mx-auto mb-4">
@@ -210,7 +210,7 @@ const Corporate = () => {
                     <div className="bg-white rounded-3xl shadow-2xl border border-slate-100 overflow-hidden">
                         <div className="bg-gradient-to-r from-blue-500 to-cyan-500 text-white p-8">
                             <h2 className="font-heading text-3xl font-bold mb-2">Get Started Today</h2>
-                            <p className="text-blue-100">Fill out the form below and our corporate travel team will contact you within 24 hours</p>
+                            <p className="text-blue-100">Fill out the form below and our corporate travel team will contact you to discuss your needs</p>
                         </div>
 
                         <form onSubmit={handleSubmit} className="p-8">
@@ -307,7 +307,7 @@ const Corporate = () => {
                     <TrendingUp size={48} className="mx-auto mb-4 text-blue-300" />
                     <h2 className="font-heading text-3xl md:text-4xl font-bold mb-4">Ready to Optimize Your Business Travel?</h2>
                     <p className="text-blue-100 max-w-2xl mx-auto mb-8">
-                        Join hundreds of companies that trust Dream Voyager for their corporate travel needs
+                        Talk to us about your company travel needs and we will prepare a clear quote
                     </p>
                     <div className="flex flex-col sm:flex-row gap-4 justify-center">
                         <button className="bg-white text-blue-900 px-8 py-4 rounded-full font-semibold hover:bg-blue-50 transition-all shadow-xl">

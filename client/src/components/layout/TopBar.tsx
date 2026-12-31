@@ -6,9 +6,7 @@ import { useLanguage } from '../../context/LanguageContext';
 
 const TopBar = () => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
-    const [currency, setCurrency] = useState('NGN');
     const { language, setLanguage, t } = useLanguage();
-    const [isCurrencyOpen, setIsCurrencyOpen] = useState(false);
     const [isLangOpen, setIsLangOpen] = useState(false);
 
     const { user, logout, isAuthenticated } = useAuth();
@@ -22,13 +20,6 @@ const TopBar = () => {
         setIsMenuOpen(false);
     };
 
-    const currencies = [
-        { code: 'NGN', label: '🇳🇬 NGN' },
-        { code: 'USD', label: '🇺🇸 USD' },
-        { code: 'EUR', label: '🇪🇺 EUR' },
-        { code: 'GBP', label: '🇬🇧 GBP' }
-    ];
-
     const languages = [
         { code: 'EN', label: 'English' },
         { code: 'FR', label: 'Français' },
@@ -41,42 +32,25 @@ const TopBar = () => {
             <div className="bg-slate-900 text-slate-300 text-xs py-2 hidden md:block">
                 <div className="container mx-auto px-4 flex justify-between items-center">
                     <div className="flex items-center space-x-6">
-                        <span className="flex items-center gap-2 hover:text-white transition-colors cursor-pointer">
+                        <a href="tel:+2349011283505" className="flex items-center gap-2 hover:text-white transition-colors">
                             <Phone size={14} /> +234 9011 283 505
-                        </span>
-                        <span className="flex items-center gap-2 hover:text-white transition-colors cursor-pointer">
+                        </a>
+                        <a href="mailto:info@dreamvoyagerg.com" className="flex items-center gap-2 hover:text-white transition-colors">
                             <Mail size={14} /> info@dreamvoyagerg.com
-                        </span>
+                        </a>
                     </div>
 
                     <div className="flex items-center space-x-6">
-                        {/* Currency Selector */}
-                        <div className="relative">
-                            <button
-                                onClick={() => setIsCurrencyOpen(!isCurrencyOpen)}
-                                onBlur={() => setTimeout(() => setIsCurrencyOpen(false), 200)}
-                                className="flex items-center gap-1 min-h-[44px] hover:text-white transition-colors"
-                            >
-                                {currencies.find(c => c.code === currency)?.label} <ChevronDown size={12} />
-                            </button>
-                            {isCurrencyOpen && (
-                                <div className="absolute top-full right-0 mt-2 bg-white text-slate-800 rounded-lg shadow-xl py-1 w-24 border border-slate-100 animate-in fade-in slide-in-from-top-1 z-50">
-                                    {currencies.map(c => (
-                                        <button
-                                            key={c.code}
-                                            onClick={() => { setCurrency(c.code); setIsCurrencyOpen(false); }}
-                                            className={`block w-full text-left px-3 py-1.5 hover:bg-slate-50 text-xs ${currency === c.code ? 'font-bold text-[#F49129]' : ''}`}
-                                        >
-                                            {c.label}
-                                        </button>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
+                        {/* Prices are NGN only, so no currency selector. */}
+                        <span aria-label="Prices in Nigerian naira">NGN</span>
 
                         {/* Language Selector */}
                         <div className="relative">
                             <button
+                                type="button"
+                                aria-haspopup="true"
+                                aria-expanded={isLangOpen}
+                                aria-label="Select language"
                                 onClick={() => setIsLangOpen(!isLangOpen)}
                                 onBlur={() => setTimeout(() => setIsLangOpen(false), 200)}
                                 className="flex items-center gap-1 min-h-[44px] hover:text-white transition-colors"
@@ -84,7 +58,7 @@ const TopBar = () => {
                                 <Globe size={12} /> {language} <ChevronDown size={12} />
                             </button>
                             {isLangOpen && (
-                                <div className="absolute top-full right-0 mt-2 bg-white text-slate-800 rounded-lg shadow-xl py-1 w-24 border border-slate-100 animate-in fade-in slide-in-from-top-1 z-50">
+                                <div role="menu" className="absolute top-full right-0 mt-2 bg-white text-slate-800 rounded-lg shadow-xl py-1 w-24 border border-slate-100 animate-in fade-in slide-in-from-top-1 z-50">
                                     {languages.map(l => (
                                         <button
                                             key={l.code}
@@ -99,7 +73,7 @@ const TopBar = () => {
                         </div>
 
                         <span className="text-slate-600">|</span>
-                        <Link to="/login" className="hover:text-white transition-colors">{t('nav.agentLogin')}</Link>
+                        <Link to="/admin/login" className="hover:text-white transition-colors">{t('nav.agentLogin')}</Link>
                     </div>
                 </div>
             </div>
@@ -110,7 +84,7 @@ const TopBar = () => {
                     {/* Logo */}
                     <Link to="/" className="flex items-center gap-2 group">
                         <img decoding="async"
-                            src="/logo.png"
+                            src="/logo-small.webp"
                             alt="Dream Voyager"
                             width={1024}
                             height={682}
@@ -218,15 +192,7 @@ const TopBar = () => {
                     <div className="px-6 py-4 grid grid-cols-2 gap-4">
                         <div>
                             <span className="text-xs text-slate-400 block mb-2">Currency</span>
-                            {currencies.map(c => (
-                                <button
-                                    key={c.code}
-                                    onClick={() => setCurrency(c.code)}
-                                    className={`block text-sm mb-1 ${currency === c.code ? 'text-[#F49129] font-bold' : 'text-slate-600'}`}
-                                >
-                                    {c.label}
-                                </button>
-                            ))}
+                            <span className="block text-sm text-slate-600" aria-label="Prices in Nigerian naira">NGN</span>
                         </div>
                         <div>
                             <span className="text-xs text-slate-400 block mb-2">Language</span>

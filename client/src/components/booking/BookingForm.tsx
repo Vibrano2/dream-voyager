@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
+import { isDemoPackageTitle } from '../../services/packages';
 import { Calendar, Users, Mail, Phone, MessageSquare, CreditCard } from 'lucide-react';
 import api from '../../services/api';
 import { useAuth } from '../../features/auth/context/AuthContext';
@@ -60,6 +61,24 @@ const BookingForm = ({ packageId, packageTitle, packagePrice, packageImage, pack
         updated[index] = { ...updated[index], [field]: value };
         setPassengers(updated);
     };
+
+    if (isDemoPackageTitle(packageTitle)) {
+        return (
+            <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 py-12 px-4">
+                <div className="max-w-xl mx-auto bg-white rounded-2xl shadow-lg p-8 text-center">
+                    <span className="inline-block bg-slate-900 text-white px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider mb-4">DEMO, not for sale</span>
+                    <h2 className="text-2xl font-bold text-slate-800 mb-3">This is a demo package</h2>
+                    <p className="text-slate-600 mb-6">
+                        Demo packages are examples only and cannot be booked or paid for.
+                        Contact support and our team will prepare a real quote for your dates.
+                    </p>
+                    <Link to="/support" className="inline-block bg-[#F49129] text-white px-6 py-3 rounded-full font-semibold hover:bg-[#d67a1f] transition-colors">
+                        Contact support for a quote
+                    </Link>
+                </div>
+            </div>
+        );
+    }
 
     const calculateTotal = () => {
         return packagePrice * formData.numberOfTravelers;
@@ -274,6 +293,14 @@ const BookingForm = ({ packageId, packageTitle, packagePrice, packageImage, pack
                                 </div>
 
                                 <PhoneConsent id="booking-phone-consent" checked={phoneMarketingConsent} onChange={setPhoneMarketingConsent} />
+
+                                <p className="text-xs text-slate-500">
+                                    By submitting this booking you agree to our{' '}
+                                    <Link to="/terms" className="underline hover:text-[#F49129]">Terms of Service</Link>,{' '}
+                                    <Link to="/privacy" className="underline hover:text-[#F49129]">Privacy Policy</Link> and{' '}
+                                    <Link to="/refund" className="underline hover:text-[#F49129]">Refund Policy</Link>.
+                                    Cancellation and refund terms vary by supplier and are confirmed before payment.
+                                </p>
 
                                 {/* Submit Button */}
                                 <button

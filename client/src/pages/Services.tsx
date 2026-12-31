@@ -5,8 +5,8 @@ const services = [
     {
         icon: Plane,
         title: "Flight Bookings",
-        description: "Best deals on international and local flights. We handle ticketing, seat selection, and special requests for a seamless journey.",
-        features: ["Global Airline Partners", "24/7 Support", "Best Price Guarantee", "Flexible Modification"]
+        description: "Help comparing international and local flight options. We confirm live availability and the final fare before payment.",
+        features: ["Route options", "Ticketing help", "Seat requests", "Change terms checked first"]
     },
     {
         icon: GraduationCap,
@@ -17,26 +17,26 @@ const services = [
     {
         icon: Building2,
         title: "Hotel Reservations",
-        description: "Luxury stays to budget-friendly accommodations. We partner with top hotel chains worldwide to give you the best comfort.",
-        features: ["Luxury & Boutique Hotels", "Exclusive Rates", "Free Cancellation Options", "Loyalty Rewards"]
+        description: "Hotel options from simple stays to higher-end properties, checked for your dates before you pay.",
+        features: ["Hotel options", "Rates confirmed before payment", "Cancellation terms checked", "Room requests"]
     },
     {
         icon: Briefcase,
         title: "Corporate Travel",
         description: "Tailored travel management solutions for businesses. Streamline your corporate trips with our dedicated agent support.",
-        features: ["Expense Management", "Policy Compliance", "Group Bookings", "Priority Support"]
+        features: ["Clear quotes", "Policy notes", "Group Bookings", "Enquiry Support"]
     },
     {
         icon: Map,
         title: "Custom Tour Packages",
         description: "Personalized itineraries designed around your preferences. Whether it's adventure, relaxation, or culture, we curate it for you.",
-        features: ["Tailor-made Itineraries", "Local Guides", "Unique Experiences", "End-to-end Handling"]
+        features: ["Tailor-made Itineraries", "Guide options on request", "Activity options", "Trip coordination"]
     },
     {
         icon: Ship,
-        title: "Cruises & Luxury Transport",
-        description: "Set sail on premium cruise lines or travel in style with our luxury car rental and chauffeur services.",
-        features: ["Ocean & River Cruises", "Private Yacht Charters", "Luxury Transfers", "Helicopter Tours"]
+        title: "Cruises & Ground Transport",
+        description: "Ask us about cruise sailings, airport transfers and chauffeur services. Availability and supplier terms are confirmed before payment.",
+        features: ["Ocean & River Cruise enquiries", "Airport transfers on request", "Chauffeur services on request", "Group transport quotes"]
     }
 ];
 
@@ -46,7 +46,7 @@ const Services = () => {
             <div className="text-center max-w-3xl mx-auto mb-16">
                 <h1 className="font-heading text-4xl md:text-5xl font-bold mb-4">Our Premium Services</h1>
                 <p className="text-slate-600 text-lg">
-                    At Dream Voyager, we go beyond just booking. We provide comprehensive travel solutions tailored to your unique needs, ensuring every journey is memorable.
+                    At Dream Voyager, we help with flights, stays, visas and trip planning, with example options clearly labelled and final prices confirmed before payment.
                 </p>
             </div>
 
@@ -79,7 +79,7 @@ const Services = () => {
                 <div className="relative z-10">
                     <h2 className="font-heading text-3xl md:text-4xl font-bold mb-4">Ready to plan your next trip?</h2>
                     <p className="text-slate-300 max-w-2xl mx-auto mb-8">
-                        Contact our travel experts today for a free consultation. We'll help you create the perfect itinerary for your budget and preferences.
+                        Contact our team today for a consultation. We will help you plan an itinerary for your budget and preferences.
                     </p>
                     <div className="flex flex-col sm:flex-row gap-4 justify-center">
 

@@ -15,6 +15,7 @@ interface HoneymoonPackage {
     includes: string[];
     description: string;
     featured?: boolean;
+    isDemo: boolean;
 }
 
 const Honeymoon = () => {
@@ -46,7 +47,8 @@ const Honeymoon = () => {
                         priceNumeric: pkg.priceNumeric,
                         includes: pkg.inclusions || [],
                         description: pkg.description,
-                        featured: pkg.featured
+                        featured: pkg.featured,
+                        isDemo: pkg.isDemo
                     })));
                 }
             } catch (error) {
@@ -60,7 +62,11 @@ const Honeymoon = () => {
     }, []);
 
     const handleBook = (pkg: HoneymoonPackage) => {
-        // Navigate to booking page with package details
+        if (pkg.isDemo) {
+            // Demo packages are examples, not for sale.
+            navigate('/support');
+            return;
+        }
         navigate('/book', {
             state: {
                 type: 'package',
@@ -217,17 +223,23 @@ const Honeymoon = () => {
                                     />
                                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent"></div>
 
-                                    {pkg.featured && (
+                                    {pkg.isDemo ? (
+                                        <div className="absolute top-4 left-4 bg-slate-900 text-white px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider shadow-lg">
+                                            DEMO, not for sale
+                                        </div>
+                                    ) : pkg.featured && (
                                         <div className="absolute top-4 left-4 bg-gradient-to-r from-pink-500 to-rose-500 text-white px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider shadow-lg flex items-center gap-1.5">
                                             <Heart size={14} className="fill-current" />
                                             Most Popular
                                         </div>
                                     )}
 
-                                    <div className="absolute top-4 right-4 bg-white/95 backdrop-blur-sm px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow-lg">
-                                        <Star size={16} className="text-pink-500 fill-current" />
-                                        <span className="font-bold text-slate-900">{pkg.rating}</span>
-                                    </div>
+                                    {!pkg.isDemo && pkg.rating > 0 && (
+                                        <div className="absolute top-4 right-4 bg-white/95 backdrop-blur-sm px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow-lg">
+                                            <Star size={16} className="text-pink-500 fill-current" />
+                                            <span className="font-bold text-slate-900">{pkg.rating}</span>
+                                        </div>
+                                    )}
 
                                     <div className="absolute bottom-4 left-4 right-4">
                                         <h3 className="font-heading text-2xl font-bold text-white mb-1">{pkg.title}</h3>
@@ -264,14 +276,14 @@ const Honeymoon = () => {
 
                                     <div className="flex items-center justify-between pt-4 border-t border-slate-100">
                                         <div>
-                                            <p className="text-xs text-slate-500 mb-1">Starting from</p>
+                                            <p className="text-xs text-slate-500 mb-1">{pkg.isDemo ? 'Example price, ask for a quote' : 'Starting from'}</p>
                                             <p className="text-2xl font-bold text-slate-900">{pkg.price}</p>
                                         </div>
                                         <button
                                             onClick={() => handleBook(pkg)}
                                             className="bg-gradient-to-r from-pink-500 to-rose-500 text-white px-6 py-3 rounded-full font-semibold hover:from-pink-600 hover:to-rose-600 transition-all shadow-lg hover:shadow-xl flex items-center gap-2 group-hover:scale-105"
                                         >
-                                            Book Now
+                                            {pkg.isDemo ? 'Request a quote' : 'Book Now'}
                                             <ArrowRight size={18} />
                                         </button>
                                     </div>

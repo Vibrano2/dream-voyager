@@ -1,17 +1,17 @@
 import { Award, Users, Globe, HeartHandshake } from 'lucide-react';
 
 const stats = [
-    { label: "Years of Experience", value: "10+" },
-    { label: "Happy Travelers", value: "50k+" },
-    { label: "Destinations", value: "100+" },
-    { label: "Awards Won", value: "15" }
+    { label: "Flight booking help", value: "Flights" },
+    { label: "Hotel options checked for your dates", value: "Hotels" },
+    { label: "Visa application guidance", value: "Visa" },
+    { label: "Honeymoon and group trip planning", value: "Trips" }
 ];
 
 const values = [
     {
         icon: Award,
         title: "Excellence",
-        description: "We strive for perfection in every detail of your journey, ensuring high-quality experiences."
+        description: "We pay attention to the details of your journey and confirm the key facts before you pay."
     },
     {
         icon: Users,
@@ -20,13 +20,13 @@ const values = [
     },
     {
         icon: Globe,
-        title: "Global Network",
-        description: "Strong partnerships with airlines, hotels, and local guides worldwide for seamless travel."
+        title: "Destination Guidance",
+        description: "Help comparing routes, stays and activities for the destinations we quote, with supplier terms checked first."
     },
     {
         icon: HeartHandshake,
         title: "Integrity",
-        description: "Honest pricing, transparent policies, and reliable service you can trust implicitly."
+        description: "Clear pricing, honest labels for demo and example options, and policies explained before payment."
     }
 ];
 
@@ -43,7 +43,7 @@ const About = () => {
                 <div className="relative z-10 text-center px-4">
                     <h1 className="font-heading text-5xl md:text-6xl font-bold text-white mb-4">About Dream Voyager</h1>
                     <p className="text-xl text-slate-200 max-w-2xl mx-auto">
-                        Turning your travel dreams into reality since 2015. We are your trusted partner in exploring the world.
+                        Helping you plan flights, stays, visas and trips with clear advice and confirmed prices.
                     </p>
                 </div>
             </div>
@@ -53,12 +53,12 @@ const About = () => {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-12 items-center mb-20">
                     <div>
                         <div className="inline-block px-4 py-1 bg-brand-pale-aqua text-brand-skyblue rounded-full text-sm font-bold mb-4">Our Story</div>
-                        <h2 className="font-heading text-3xl md:text-4xl font-bold mb-6 text-slate-900">Redefining Luxury Travel Experiences</h2>
+                        <h2 className="font-heading text-3xl md:text-4xl font-bold mb-6 text-slate-900">Planning Travel With Clear Advice</h2>
                         <p className="text-slate-600 mb-4 leading-relaxed">
-                            Founded with a passion for exploration, Dream Voyager started as a small consultancy helping friends plan their honeymoons. Today, we have grown into a premier travel agency serving thousands of clients globally.
+                            Dream Voyager helps travellers plan honeymoons, family trips, study travel and business trips. We explain what is confirmed, what is an example, and what a supplier still needs to confirm.
                         </p>
                         <p className="text-slate-600 leading-relaxed">
-                            Our mission is simple: to make travel seamless, accessible, and unforgettable. Whether you are a student seeking education abroad, a couple looking for a romantic getaway, or a business executive on a tight schedule, we handle the logistics so you can focus on the experience.
+                            Whether you are a student seeking education abroad, a couple looking for a romantic getaway, or a business traveller on a tight schedule, we help with the logistics so you can focus on the trip.
                         </p>
                     </div>
                     <div className="grid grid-cols-2 gap-4">
@@ -83,7 +83,7 @@ const About = () => {
                 <div className="text-center mb-12">
                     <h2 className="font-heading text-3xl font-bold mb-4">Why Choose Us?</h2>
                     <p className="text-slate-600 max-w-2xl mx-auto">
-                        We don't just book trips; we curate experiences. Here is what sets us apart from the rest.
+                        Here is how we work, and what you can expect before you book.
                     </p>
                 </div>
 

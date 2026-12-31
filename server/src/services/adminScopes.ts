@@ -46,16 +46,13 @@ export const hasAnyScope = (
     required: readonly AdminScope[]
 ): boolean => required.some((scope) => hasScope(scopes, scope));
 
-// Effective scopes for a profile. Legacy admins (role='admin' with no
-// admin_scopes rows, e.g. promoted before this feature, or the
-// migration has not run yet) are treated as 'super' so nobody is
-// locked out; the migration grants them an explicit 'super' row.
-// Allocation always writes explicit rows, and revoking demotes the
-// role, so a scoped admin can never fall back to this path.
+// Effective scopes for a profile. Fail closed: an admin with zero
+// admin_scopes rows has NO scopes (not super). The migration grants
+// pre-existing admins an explicit 'super' row; anyone promoted without
+// allocation gets no admin access until a super allocates scopes.
 export const effectiveScopes = (role: string, rows: readonly string[]): AdminScope[] => {
     if (role !== 'admin') return [];
-    const valid = rows.filter(isAdminScope);
-    return valid.length > 0 ? valid : ['super'];
+    return rows.filter(isAdminScope);
 };
 
 export class AdminError extends Error {
@@ -114,11 +111,17 @@ export const mysqlAdminRepo: AdminRepo = {
             `SELECT ${SAFE_COLUMNS} FROM profiles WHERE role = 'admin' ORDER BY created_at ASC`
         );
         if (profiles.length === 0) return [];
-        const rows = await query(
-            `SELECT profile_id, scope FROM admin_scopes
-             WHERE profile_id IN (${profiles.map(() => '?').join(',')})`,
-            profiles.map((p: any) => p.id)
-        );
+        let rows: any[] = [];
+        try {
+            rows = await query(
+                `SELECT profile_id, scope FROM admin_scopes
+                 WHERE profile_id IN (${profiles.map(() => '?').join(',')})`,
+                profiles.map((p: any) => p.id)
+            );
+        } catch (error: any) {
+            // Migration not run yet: fail closed, no scopes for anyone.
+            if (error?.code !== 'ER_NO_SUCH_TABLE') throw error;
+        }
         const byProfile = new Map<string, string[]>();
         for (const row of rows) {
             const list = byProfile.get(row.profile_id) ?? [];
@@ -166,9 +169,9 @@ export const loadScopes = async (profileId: string, role: string): Promise<Admin
         );
         return effectiveScopes(role, rows.map((r: any) => r.scope));
     } catch (error: any) {
-        // Migration not run yet on this DB: keep legacy admins working
-        // exactly as before this feature (full admin), never lock out.
-        if (error?.code === 'ER_NO_SUCH_TABLE') return ['super'];
+        // Migration not run yet on this DB: fail closed with no scopes
+        // rather than granting super to every admin account.
+        if (error?.code === 'ER_NO_SUCH_TABLE') return [];
         throw error;
     }
 };

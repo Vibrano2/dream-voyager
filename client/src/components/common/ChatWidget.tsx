@@ -45,16 +45,7 @@ const ChatWidget = () => {
 
         } catch (error: any) {
             console.error('Chat Error:', error);
-            let errorMessage = "I'm having trouble connecting right now. Please try again later.";
-
-            // Debugging: Show detailed error
-            if (error.response) {
-                errorMessage = `Server Error (${error.response.status}): ${error.response.data?.error || error.message}`;
-            } else if (error.request) {
-                errorMessage = "Network Error: Cannot reach the server. Please check your connection.";
-            } else {
-                errorMessage = `Error: ${error.message}`;
-            }
+            const errorMessage = "I'm having trouble connecting right now. Please try again later, or contact us via the support page.";
 
             const errorMsg: Message = {
                 id: Date.now() + 1,
@@ -90,7 +81,7 @@ const ChatWidget = () => {
                     </div>
 
                     {/* Messages */}
-                    <div className="flex-1 overflow-y-auto p-4 bg-slate-50 space-y-4">
+                    <div className="flex-1 overflow-y-auto p-4 bg-slate-50 space-y-4" role="log" aria-live="polite" aria-label="Chat messages">
                         {messages.map((msg) => (
                             <div key={msg.id} className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
                                 <div className={`max-w-[88%] p-3 rounded-2xl text-sm leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere] ${msg.sender === 'user'
@@ -127,12 +118,13 @@ const ChatWidget = () => {
                         <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-full px-4 py-2 focus-within:ring-2 focus-within:ring-[#F49129]/20 focus-within:border-[#F49129] transition-all">
                             <input
                                 type="text"
+                                maxLength={1000}
                                 value={input}
-                                onChange={(e) => setInput(e.target.value)}
+                                onChange={(e) => setInput(e.target.value.slice(0, 1000))}
                                 onKeyPress={(e) => e.key === 'Enter' && handleSend()}
                                 placeholder="Type a message..." aria-label="Type a message"
                                 disabled={loading}
-                                className="flex-1 bg-transparent outline-none text-sm text-slate-700 placeholder-slate-400 disabled:opacity-50"
+                                className="flex-1 min-w-0 bg-transparent outline-none text-sm text-slate-700 placeholder-slate-400 disabled:opacity-50"
                             />
                             <button aria-label="Send message"
                         onClick={handleSend}

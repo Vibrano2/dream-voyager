@@ -33,9 +33,17 @@ if (process.env.NODE_ENV === 'production' || process.env.TRUST_PROXY === '1') {
     app.set('trust proxy', 1);
 }
 
-// Fail closed in production instead of running with placeholder credentials.
+// Fail closed instead of running with placeholder credentials.
+// JWT_SECRET is required (min 32 chars) in every environment except
+// tests; there is no hardcoded fallback secret.
+if (process.env.NODE_ENV !== 'test') {
+    const jwtSecret = process.env.JWT_SECRET;
+    if (!jwtSecret || jwtSecret.length < 32) {
+        throw new Error('JWT_SECRET must be configured and at least 32 characters');
+    }
+}
 if (process.env.NODE_ENV === 'production') {
-    const required = ['DB_HOST', 'DB_USER', 'DB_PASSWORD', 'DB_NAME', 'JWT_SECRET'];
+    const required = ['DB_HOST', 'DB_USER', 'DB_PASSWORD', 'DB_NAME'];
     const missing = required.filter((name) => !process.env[name]);
     if (missing.length > 0) {
         throw new Error(`Missing required environment variables: ${missing.join(', ')}`);
@@ -78,7 +86,11 @@ app.use(express.json({
 const limiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
     max: 100, // Limit each IP to 100 requests per windowMs
-    message: 'Too many requests from this IP, please try again later.'
+    message: 'Too many requests from this IP, please try again later.',
+    // Paystack webhooks come from a small set of provider IPs and are
+    // HMAC-verified; rate limiting them would drop payment events.
+    skip: (req) => req.method === 'POST' &&
+        req.originalUrl.split('?')[0] === '/api/payments/webhook',
 });
 app.use('/api/', limiter);
 
@@ -130,6 +142,11 @@ app.get(['/', '/api', '/api/'], (req: Request, res: Response) => {
 // Example protected route for testing
 app.get('/api/admin-dashboard', requireAuth, requireScope('super'), (req: Request, res: Response) => {
     res.json({ message: 'Welcome to the Admin Dashboard' });
+});
+
+// Unknown API routes get a JSON 404, never an HTML error page.
+app.use('/api', (req: Request, res: Response) => {
+    res.status(404).json({ error: 'Not found' });
 });
 
 // Global error handler: unhandled errors are captured via the Sentry

@@ -14,6 +14,10 @@ import { captureAttribution } from './lib/attribution';
 import Home from './pages/Home';
 const Login = lazy(() => import('./features/auth/pages/Login'));
 const Signup = lazy(() => import('./features/auth/pages/Signup'));
+const ForgotPassword = lazy(() => import('./features/auth/pages/ForgotPassword'));
+const ResetPassword = lazy(() => import('./features/auth/pages/ResetPassword'));
+const VerifyEmail = lazy(() => import('./features/auth/pages/VerifyEmail'));
+const NotFound = lazy(() => import('./pages/NotFound'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Destinations = lazy(() => import('./pages/Destinations'));
 const Packages = lazy(() => import('./pages/Packages'));
@@ -47,6 +51,7 @@ const Insurance = lazy(() => import('./pages/Insurance'));
 const Privacy = lazy(() => import('./pages/legal/Privacy'));
 const Terms = lazy(() => import('./pages/legal/Terms'));
 const Cookies = lazy(() => import('./pages/legal/Cookies'));
+const Refund = lazy(() => import('./pages/legal/Refund'));
 
 function App() {
   useEffect(() => { captureAttribution(); }, []);
@@ -70,6 +75,9 @@ function App() {
                 <Route path="/" element={<Home />} />
                 <Route path="/login" element={<Login />} />
                 <Route path="/signup" element={<Signup />} />
+                <Route path="/forgot-password" element={<ForgotPassword />} />
+                <Route path="/reset-password" element={<ResetPassword />} />
+                <Route path="/verify-email" element={<VerifyEmail />} />
                 <Route path="/dashboard" element={<Dashboard />} />
                 <Route path="/my-bookings" element={<MyBookings />} />
                 <Route path="/payment/:bookingId" element={<Payment />} />
@@ -108,6 +116,8 @@ function App() {
                 <Route path="/privacy" element={<Privacy />} />
                 <Route path="/terms" element={<Terms />} />
                 <Route path="/cookies" element={<Cookies />} />
+                <Route path="/refund" element={<Refund />} />
+                <Route path="*" element={<NotFound />} />
               </Routes>
               </Suspense>
             </main>

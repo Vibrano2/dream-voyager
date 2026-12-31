@@ -11,8 +11,6 @@ interface Hotel {
     name: string;
     image: string;
     location: string;
-    rating: number;
-    reviews: number;
     price: string;
     priceNumeric: number;
     amenities: string[];
@@ -22,39 +20,33 @@ interface Hotel {
 const sampleHotels: Hotel[] = [
     {
         id: 1,
-        name: "The Grand Luxury Hotel",
+        name: "Example hotel option, Victoria Island",
         image: "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&q=80&w=800",
         location: "Victoria Island, Lagos",
-        rating: 4.8,
-        reviews: 342,
         price: "₦85,000",
         priceNumeric: 85000,
-        amenities: ["Free WiFi", "Pool", "Gym", "Restaurant", "Spa"],
-        description: "Luxury 5-star hotel with stunning ocean views and world-class amenities"
+        amenities: ["WiFi", "Pool", "Gym", "Restaurant", "Spa"],
+        description: "Example of the kind of hotel we can quote. Amenities, availability and rate are confirmed for your dates."
     },
     {
         id: 2,
-        name: "Seaside Resort & Spa",
+        name: "Example resort option, Lekki",
         image: "https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&q=80&w=800",
         location: "Lekki Phase 1, Lagos",
-        rating: 4.6,
-        reviews: 218,
         price: "₦65,000",
         priceNumeric: 65000,
-        amenities: ["Free WiFi", "Beach Access", "Pool", "Restaurant"],
-        description: "Beachfront resort perfect for relaxation and family getaways"
+        amenities: ["WiFi", "Beach Access", "Pool", "Restaurant"],
+        description: "Example resort-style option for planning. The property, amenities and rate are confirmed before payment."
     },
     {
         id: 3,
-        name: "Business Executive Suites",
+        name: "Example business hotel option, Ikeja",
         image: "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&q=80&w=800",
         location: "Ikeja GRA, Lagos",
-        rating: 4.5,
-        reviews: 156,
         price: "₦45,000",
         priceNumeric: 45000,
-        amenities: ["Free WiFi", "Business Center", "Gym", "Restaurant"],
-        description: "Modern hotel designed for business travelers with excellent connectivity"
+        amenities: ["WiFi", "Business Center", "Gym", "Restaurant"],
+        description: "Example business stay option. Room type, amenities and rate are confirmed for your dates."
     }
 ];
 
@@ -136,7 +128,7 @@ const Hotels = () => {
                     age: 0,
                     passport: ''
                 }],
-                special_requests: `Hotel: ${selectedHotel.name} | ${selectedHotel.location} | ${bookingData.roomsRequested} room(s) | ${calculateNights()} night(s) | Check-in: ${searchParams.checkIn} | Check-out: ${searchParams.checkOut} | ${bookingData.specialRequests}`,
+                special_requests: `Example hotel option: ${selectedHotel.name} | ${selectedHotel.location} | ${bookingData.roomsRequested} room(s) | ${calculateNights()} night(s) | Check-in: ${searchParams.checkIn} | Check-out: ${searchParams.checkOut} | ${bookingData.specialRequests}`,
                 contact_email: bookingData.email,
                 contact_phone: bookingData.phone,
                 custom_price: calculateTotal(),
@@ -183,7 +175,7 @@ const Hotels = () => {
                             Book Your Perfect Stay
                         </h1>
                         <p className="text-lg text-slate-300">
-                            From luxury resorts to budget-friendly hotels. Find the perfect accommodation for your trip.
+                            Tell us where and when you are travelling. The stays below are examples for planning, and our team confirms live availability and the final price before you pay.
                         </p>
                     </div>
 
@@ -269,9 +261,8 @@ const Hotels = () => {
             {showResults && (
                 <div className="container mx-auto px-4 py-16">
                     <div className="mb-8">
-                        <h2 className="font-heading text-3xl font-bold mb-2">Indicative Hotel Options</h2>
-                        <p className="text-slate-500 text-sm mb-4">Prices are indicative. Our team confirms live availability and the final rate before you pay.</p>
-                        <p className="text-slate-600">Found {sampleHotels.length} hotels in {searchParams.location || 'your area'}</p>
+                        <h2 className="font-heading text-3xl font-bold mb-2">Example Hotel Options</h2>
+                        <p className="text-slate-600">Example options for planning. Our team confirms live availability and the final price before you pay, so the property and rate for your dates may differ.</p>
                     </div>
 
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
@@ -283,10 +274,8 @@ const Hotels = () => {
                                         alt={hotel.name}
                                         className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
                                     />
-                                    <div className="absolute top-4 right-4 bg-white/95 backdrop-blur-sm px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow-lg">
-                                        <Star size={16} className="text-[#F49129] fill-current" />
-                                        <span className="font-bold text-slate-900">{hotel.rating}</span>
-                                        <span className="text-slate-500 text-sm">({hotel.reviews})</span>
+                                    <div className="absolute top-4 right-4 bg-white/95 backdrop-blur-sm px-3 py-1.5 rounded-full shadow-lg">
+                                        <span className="font-bold text-slate-900 text-sm">Example option</span>
                                     </div>
                                 </div>
 
@@ -318,14 +307,14 @@ const Hotels = () => {
 
                                     <div className="flex items-center justify-between pt-4 border-t border-slate-100">
                                         <div>
-                                            <p className="text-sm text-slate-500 mb-1">Per night from</p>
+                                            <p className="text-sm text-slate-500 mb-1">Example price per night from</p>
                                             <p className="text-3xl font-bold text-slate-900">{hotel.price}</p>
                                         </div>
                                         <button
                                             onClick={() => handleBookHotel(hotel)}
                                             className="btn-accent px-6 py-3 flex items-center gap-2"
                                         >
-                                            Reserve Now
+                                            Request this option
                                             <ArrowRight size={18} />
                                         </button>
                                     </div>
@@ -342,7 +331,7 @@ const Hotels = () => {
                     <div className="text-center mb-12">
                         <h2 className="font-heading text-3xl md:text-4xl font-bold mb-4">Why Book Hotels With Us?</h2>
                         <p className="text-slate-600 max-w-2xl mx-auto">
-                            We partner with thousands of hotels worldwide to offer you the best rates and service
+                            We help you choose an area and room type, then confirm availability and the final rate before you pay
                         </p>
                     </div>
 
@@ -351,32 +340,32 @@ const Hotels = () => {
                             <div className="w-14 h-14 bg-gradient-to-br from-[#38BDF8] to-[#0EA5E9] rounded-xl flex items-center justify-center mx-auto mb-4">
                                 <Star size={28} className="text-white" />
                             </div>
-                            <h3 className="font-heading text-lg font-bold mb-2">Best Rates</h3>
-                            <p className="text-sm text-slate-600">Exclusive discounts and deals</p>
+                            <h3 className="font-heading text-lg font-bold mb-2">Rates Confirmed First</h3>
+                            <p className="text-sm text-slate-600">Example prices are for planning. The final rate is confirmed before payment.</p>
                         </div>
 
                         <div className="bg-white p-6 rounded-2xl shadow-lg border border-slate-100 text-center">
                             <div className="w-14 h-14 bg-gradient-to-br from-[#F49129] to-[#d67a1f] rounded-xl flex items-center justify-center mx-auto mb-4">
                                 <Wifi size={28} className="text-white" />
                             </div>
-                            <h3 className="font-heading text-lg font-bold mb-2">Free Amenities</h3>
-                            <p className="text-sm text-slate-600">WiFi, breakfast & more</p>
+                            <h3 className="font-heading text-lg font-bold mb-2">Amenities Checked</h3>
+                            <p className="text-sm text-slate-600">WiFi, breakfast and other amenities vary by property and rate, so we confirm what is included.</p>
                         </div>
 
                         <div className="bg-white p-6 rounded-2xl shadow-lg border border-slate-100 text-center">
                             <div className="w-14 h-14 bg-gradient-to-br from-green-500 to-green-600 rounded-xl flex items-center justify-center mx-auto mb-4">
                                 <Check size={28} className="text-white" />
                             </div>
-                            <h3 className="font-heading text-lg font-bold mb-2">Free Cancellation</h3>
-                            <p className="text-sm text-slate-600">On most bookings</p>
+                            <h3 className="font-heading text-lg font-bold mb-2">Cancellation Terms</h3>
+                            <p className="text-sm text-slate-600">Cancellation terms vary by property and rate and are confirmed before payment.</p>
                         </div>
 
                         <div className="bg-white p-6 rounded-2xl shadow-lg border border-slate-100 text-center">
                             <div className="w-14 h-14 bg-gradient-to-br from-purple-500 to-purple-600 rounded-xl flex items-center justify-center mx-auto mb-4">
                                 <Building2 size={28} className="text-white" />
                             </div>
-                            <h3 className="font-heading text-lg font-bold mb-2">Verified Hotels</h3>
-                            <p className="text-sm text-slate-600">Quality guaranteed</p>
+                            <h3 className="font-heading text-lg font-bold mb-2">Availability Confirmed</h3>
+                            <p className="text-sm text-slate-600">Our team checks the property and room for your dates before you pay.</p>
                         </div>
                     </div>
                 </div>
@@ -391,7 +380,7 @@ const Hotels = () => {
                                 <div className="bg-gradient-to-r from-[#F49129] to-[#d67a1f] text-white p-6 rounded-t-3xl">
                                     <div className="flex justify-between items-start mb-4">
                                         <div>
-                                            <h2 className="font-heading text-2xl font-bold mb-2">Complete Your Reservation</h2>
+                                            <h2 className="font-heading text-2xl font-bold mb-2">Request This Hotel Option</h2>
                                             <p className="text-white/90">{selectedHotel.name}</p>
                                         </div>
                                         <button
@@ -483,7 +472,7 @@ const Hotels = () => {
                                     </div>
 
                                     <div className="bg-slate-50 rounded-2xl p-6 mb-6">
-                                        <h3 className="font-bold text-lg mb-4">Price Summary</h3>
+                                        <h3 className="font-bold text-lg mb-4">Example Price Summary</h3>
                                         <div className="space-y-2 mb-4">
                                             <div className="flex justify-between text-slate-600">
                                                 <span>{selectedHotel.price} × {calculateNights()} night(s) × {bookingData.roomsRequested} room(s)</span>
@@ -519,7 +508,7 @@ const Hotels = () => {
                                             </>
                                         ) : (
                                             <>
-                                                Confirm Reservation
+                                                Send Request
                                                 <CheckCircle2 size={20} />
                                             </>
                                         )}

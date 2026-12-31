@@ -17,6 +17,7 @@ import {
 import { sendAuthEmail, emailConfigured } from '../services/emailService.js';
 import { loadScopes } from '../services/adminScopes.js';
 import { verifyTurnstile } from '../services/turnstile.js';
+import { loadSiteSettings } from '../services/siteSettings.js';
 import { logSuspiciousAuth } from '../services/securityLog.js';
 
 // Attach effective admin scopes so the client can render only the
@@ -31,7 +32,10 @@ const clientUrl = () => (process.env.CLIENT_URL || 'https://dreamvoyagerg.com').
 
 const handleAuthError = (res: Response, error: any, context: string) => {
     if (error instanceof AuthError) {
-        return res.status(error.status).json({ error: error.message });
+        return res.status(error.status).json({
+            error: error.message,
+            ...(error.code ? { code: error.code } : {}),
+        });
     }
     console.error(`${context} error:`, error);
     return res.status(500).json({ error: 'Internal server error' });
@@ -58,6 +62,18 @@ export const signup = async (req: Request, res: Response) => {
     }
     if (typeof password !== 'string' || password.length < 8 || password.length > 200) {
         return res.status(400).json({ error: 'Password must be at least 8 characters' });
+    }
+    try {
+        const settings = await loadSiteSettings();
+        if (!settings.allow_registration) {
+            return res.status(403).json({
+                error: 'Registration is currently closed',
+                code: 'REGISTRATION_CLOSED',
+            });
+        }
+    } catch (error) {
+        console.error('Signup settings error:', error);
+        return res.status(500).json({ error: 'Internal server error' });
     }
     const turnstile = await verifyTurnstile(req.body?.turnstile_token, req.ip);
     if (!turnstile.ok) {
@@ -101,7 +117,10 @@ export const login = async (req: Request, res: Response) => {
     }
 
     try {
-        const { user, session } = await loginUser(repo, email, password);
+        const settings = await loadSiteSettings();
+        const { user, session } = await loginUser(repo, email, password, {
+            requireEmailVerification: settings.require_email_verification,
+        });
         res.json({
             message: 'Login successful',
             user: await withScopes(publicUser(user)),
@@ -205,18 +224,20 @@ export const forgotPassword = async (req: Request, res: Response) => {
     if (!emailConfigured()) {
         return res.status(503).json({ error: 'Email is not configured on the server' });
     }
-    try {
+    // Fire and forget: lookup, token creation and sending all happen
+    // after the response, so response timing cannot reveal whether
+    // the account exists. Failures are logged, never surfaced (a
+    // different response for real accounts would be an oracle).
+    void (async () => {
         const user = await repo.findUserByEmail(email.toLowerCase());
-        if (user) {
-            const token = await createPasswordResetToken(repo, user.id);
-            await sendAuthEmail(user.email, 'reset', `${clientUrl()}/reset-password?token=${token}`);
-        }
-        res.json({ message: 'If an account exists for that email, a reset link has been sent' });
-    } catch (error) {
+        if (!user) return;
+        const token = await createPasswordResetToken(repo, user.id);
+        await sendAuthEmail(user.email, 'reset', `${clientUrl()}/reset-password?token=${token}`);
+    })().catch((error) => {
         logSuspiciousAuth({ event: 'forgot_password_failed', email, ip: req.ip, reason: 'error' });
         console.error('Forgot password error:', error);
-        res.status(500).json({ error: 'Internal server error' });
-    }
+    });
+    res.json({ message: 'If an account exists for that email, a reset link has been sent' });
 };
 
 // @desc    Set a new password with a reset token (single-use, 1h)

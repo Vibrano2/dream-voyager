@@ -32,8 +32,8 @@ const Signup = () => {
             return setError('Passwords do not match');
         }
 
-        if (formData.password.length < 6) {
-            return setError('Password must be at least 6 characters');
+        if (formData.password.length < 8) {
+            return setError('Password must be at least 8 characters');
         }
 
         setLoading(true);
@@ -105,6 +105,7 @@ const Signup = () => {
                                     id="fullName"
                                     name="fullName"
                                     type="text"
+                                    autoComplete="name"
                                     required
                                     value={formData.fullName}
                                     onChange={handleChange}
@@ -148,6 +149,7 @@ const Signup = () => {
                                     id="phone"
                                     name="phone"
                                     type="tel"
+                                    autoComplete="tel"
                                     required
                                     value={formData.phone}
                                     onChange={handleChange}
@@ -169,11 +171,13 @@ const Signup = () => {
                                     id="password"
                                     name="password"
                                     type="password"
+                                    autoComplete="new-password"
                                     required
+                                    minLength={8}
                                     value={formData.password}
                                     onChange={handleChange}
                                     className="appearance-none block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
-                                    placeholder="Min 6 characters"
+                                    placeholder="Min 8 characters"
                                 />
                             </div>
                         </div>
@@ -190,7 +194,9 @@ const Signup = () => {
                                     id="confirmPassword"
                                     name="confirmPassword"
                                     type="password"
+                                    autoComplete="new-password"
                                     required
+                                    minLength={8}
                                     value={formData.confirmPassword}
                                     onChange={handleChange}
                                     className="appearance-none block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
@@ -200,6 +206,11 @@ const Signup = () => {
                         </div>
 
                         <PhoneConsent id="signup-phone-consent" checked={phoneMarketingConsent} onChange={setPhoneMarketingConsent} />
+                        <p className="text-xs text-gray-500">
+                            By creating an account you agree to our{' '}
+                            <Link to="/terms" className="underline hover:text-[#F49129]">Terms of Service</Link>{' '}
+                            and <Link to="/privacy" className="underline hover:text-[#F49129]">Privacy Policy</Link>.
+                        </p>
                         <div>
                             <button
                                 type="submit"

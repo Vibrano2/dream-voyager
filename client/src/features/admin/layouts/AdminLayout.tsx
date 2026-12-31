@@ -1,11 +1,13 @@
+import { useState } from 'react';
 import { Outlet, Link, useNavigate, useLocation, Navigate } from 'react-router-dom';
-import { LayoutDashboard, Package, Users, CalendarDays, LogOut, Settings, FileText, Inbox, ShieldCheck, Lock } from 'lucide-react';
+import { LayoutDashboard, Package, Users, CalendarDays, LogOut, Settings, FileText, Inbox, ShieldCheck, Lock, Menu, X } from 'lucide-react';
 import { useAuth, hasAdminScope } from '../../auth/context/AuthContext';
 
 const AdminLayout = () => {
     const { user, logout, loading } = useAuth();
     const navigate = useNavigate();
     const location = useLocation();
+    const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
     // Show loading state while checking authentication
     if (loading) {
@@ -57,12 +59,12 @@ const AdminLayout = () => {
 
     return (
         <div className="flex h-screen bg-slate-50">
-            {/* Sidebar */}
-            <aside className="w-64 bg-slate-900 text-slate-300 flex flex-col">
+            {/* Sidebar: hidden on small screens, mobile nav is in the header */}
+            <aside className="hidden md:flex w-64 shrink-0 bg-slate-900 text-slate-300 flex-col">
                 <div className="p-6 border-b border-slate-800">
                     <div className="flex items-center gap-2 mb-8 px-2">
                         <img loading="lazy" decoding="async"
-                            src="/logo.png"
+                            src="/logo-small.webp"
                             alt="Dream Voyager"
                             className="h-8 w-auto"
                         />
@@ -100,16 +102,27 @@ const AdminLayout = () => {
             </aside>
 
             {/* Main Content */}
-            <main className="flex-1 overflow-y-auto">
+            <main className="flex-1 min-w-0 overflow-y-auto">
                 <header className="bg-white shadow-sm border-b border-gray-100 p-4 sticky top-0 z-10">
-                    <div className="flex justify-between items-center">
-                        <h2 className="font-bold text-xl text-slate-800 capitalize">
-                            {location.pathname.split('/').pop() || 'Dashboard'}
-                        </h2>
-                        <div className="flex items-center gap-4">
-                            <div className="text-right">
+                    <div className="flex flex-wrap justify-between items-center gap-3">
+                        <div className="flex items-center gap-2 min-w-0">
+                            <button
+                                type="button"
+                                className="md:hidden min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-700"
+                                aria-label={mobileNavOpen ? 'Close admin menu' : 'Open admin menu'}
+                                aria-expanded={mobileNavOpen}
+                                onClick={() => setMobileNavOpen(!mobileNavOpen)}
+                            >
+                                {mobileNavOpen ? <X size={24} /> : <Menu size={24} />}
+                            </button>
+                            <h2 className="font-bold text-xl text-slate-800 capitalize">
+                                {location.pathname.split('/').pop() || 'Dashboard'}
+                            </h2>
+                        </div>
+                        <div className="flex items-center gap-4 min-w-0">
+                            <div className="text-right min-w-0">
                                 <p className="text-sm font-semibold text-slate-800">{user.full_name || 'Admin User'}</p>
-                                <p className="text-xs text-slate-500">{user.email}</p>
+                                <p className="text-xs text-slate-500 break-all">{user.email}</p>
                             </div>
                             <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-full flex items-center justify-center text-white font-bold shadow-lg">
                                 {user.full_name?.charAt(0) || 'A'}
@@ -117,7 +130,32 @@ const AdminLayout = () => {
                         </div>
                     </div>
                 </header>
-                <div className="p-6">
+                {mobileNavOpen && (
+                    <nav aria-label="Admin" className="md:hidden bg-slate-900 text-slate-300 overflow-x-auto">
+                        <div className="flex items-center gap-1 px-3 py-2 w-max max-w-none">
+                            {navItems.map((item) => (
+                                <Link
+                                    key={item.path}
+                                    to={item.path}
+                                    onClick={() => setMobileNavOpen(false)}
+                                    className={`flex items-center gap-2 px-3 py-2 rounded-lg whitespace-nowrap ${location.pathname === item.path ? 'bg-brand-skyblue text-white font-medium' : 'hover:bg-slate-800 hover:text-white'}`}
+                                >
+                                    <item.icon size={18} />
+                                    {item.label}
+                                </Link>
+                            ))}
+                            <button
+                                type="button"
+                                onClick={handleLogout}
+                                className="flex items-center gap-2 px-3 py-2 rounded-lg whitespace-nowrap text-red-400 hover:bg-slate-800"
+                            >
+                                <LogOut size={18} />
+                                Sign Out
+                            </button>
+                        </div>
+                    </nav>
+                )}
+                <div className="p-4 sm:p-6">
                     {sectionAllowed ? (
                         <Outlet />
                     ) : (

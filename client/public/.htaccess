@@ -18,12 +18,22 @@
 # CSP notes: challenges.cloudflare.com is allowed only so the env-gated
 # Turnstile widget (VITE_TURNSTILE_SITE_KEY) can load when configured;
 # googletagmanager/google-analytics only for the env-gated GA seam
-# (VITE_GA_MEASUREMENT_ID, consent defaults denied). With those env vars
-# unset, no third-party script is requested by the app.
+# (VITE_GA_MEASUREMENT_ID, consent defaults denied); the Google AdSense
+# domains (pagead2.googlesyndication.com, googleads.g.doubleclick.net,
+# tpc.googlesyndication.com, adservice.google.com) are allowed so ads can
+# load after the visitor accepts advertising cookies in the consent
+# banner. AdSense is not requested before that choice.
 <IfModule mod_headers.c>
   Header set Strict-Transport-Security "max-age=31536000; includeSubDomains"
-  Header set Content-Security-Policy "default-src 'self'; script-src 'self' https://challenges.cloudflare.com https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https: data:; connect-src 'self' https://challenges.cloudflare.com https://www.google-analytics.com https://region1.google-analytics.com; frame-src https://challenges.cloudflare.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+  Header set Content-Security-Policy "default-src 'self'; script-src 'self' https://challenges.cloudflare.com https://www.googletagmanager.com https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://tpc.googlesyndication.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https: data:; connect-src 'self' https://challenges.cloudflare.com https://www.google-analytics.com https://region1.google-analytics.com https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://adservice.google.com; frame-src https://challenges.cloudflare.com https://googleads.g.doubleclick.net https://tpc.googlesyndication.com https://www.google.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
   Header set X-Content-Type-Options "nosniff"
   Header set Referrer-Policy "strict-origin-when-cross-origin"
   Header set X-Frame-Options "DENY"
+  Header set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(self)"
+</IfModule>
+
+# Hashed Vite assets are immutable: cache them for a year.
+<IfModule mod_headers.c>
+  SetEnvIf Request_URI "^/assets/" IS_HASHED_ASSET=1
+  Header set Cache-Control "public, max-age=31536000, immutable" env=IS_HASHED_ASSET
 </IfModule>

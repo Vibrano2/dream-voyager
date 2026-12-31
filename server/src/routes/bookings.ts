@@ -4,8 +4,8 @@ import { queryOne, execute, buildUpdate, normalizeRow } from '../config/db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { hasScope } from '../services/adminScopes.js';
 import { sendBookingConfirmation } from '../services/emailService.js';
-import { initializePayment, generatePaymentReference, ngnToKobo } from '../services/paystack.js';
-import { bookingPayableError } from '../services/bookingRules.js';
+import { initializeBookingPayment } from '../services/paymentInit.js';
+import { isCustomPricedBooking } from '../services/bookingRules.js';
 import { listBookings, getBookingById } from '../services/bookingQueries.js';
 import { isEmail, cleanString, parsePagination } from '../utils/validate.js';
 import { canAccessOwned, isOwner, listScopeUserId } from '../services/ownership.js';
@@ -94,6 +94,14 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
             return res.status(400).json({ error: 'Invalid contact_phone' });
         }
 
+        // A 'package' request with no package_id is priced by the
+        // client, never by the packages table: reclassify it as
+        // 'custom' so it cannot be paid until an admin confirms the
+        // price. A request with a package_id is package-priced.
+        const effectiveBookingType = package_id
+            ? 'package'
+            : (booking_type === 'package' ? 'custom' : booking_type);
+
         let totalAmount = 0;
 
         if (package_id) {
@@ -112,7 +120,7 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
             // stays PENDING and cannot be paid until an admin confirms it
             // (see bookingRules.ts), at which point the price is reviewed.
             const basePrice = Number(custom_price) || 0;
-            if (booking_type !== 'consultation' && !(basePrice > 0)) {
+            if (effectiveBookingType !== 'consultation' && !(basePrice > 0)) {
                 return res.status(400).json({ error: 'custom_price must be a positive amount' });
             }
             if (basePrice < 0 || basePrice > 100_000_000) {
@@ -139,7 +147,7 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
                     special_requests || null,
                     contact_email || null,
                     contact_phone || null,
-                    booking_type,
+                    effectiveBookingType,
                 ];
                 try {
                     await execute(
@@ -187,7 +195,7 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
                 id: booking.id,
                 booking_reference: booking.booking_reference,
                 package_title: booking.packages?.title ||
-                    `${booking_type.charAt(0).toUpperCase() + booking_type.slice(1)} Booking`,
+                    `${effectiveBookingType.charAt(0).toUpperCase() + effectiveBookingType.slice(1)} Booking`,
                 travel_date: booking.travel_date,
                 passengers: booking.passengers,
                 total_amount: Number(booking.total_amount),
@@ -222,25 +230,77 @@ router.put('/:id', requireAuth, async (req: Request, res: Response) => {
 
         // Allowlist only. Owners may never touch status, total_amount,
         // user_id, package_id or passengers (price-bearing fields);
-        // admins may additionally set status/travel_date.
+        // bookings-scope admins may additionally set status/travel_date
+        // and, when confirming a custom-priced booking, total_amount.
         const isAdmin = hasScope(req.scopes, 'bookings');
         const allowedFields = isAdmin
-            ? ['special_requests', 'contact_email', 'contact_phone', 'passenger_details', 'travel_date', 'status']
+            ? ['special_requests', 'contact_email', 'contact_phone', 'passenger_details', 'travel_date', 'status', 'total_amount']
             : ['special_requests', 'contact_email', 'contact_phone', 'passenger_details'];
         const updates: Record<string, any> = {};
         for (const field of allowedFields) {
             if (body[field] !== undefined) updates[field] = body[field];
+        }
+        // Type validation for every allowlisted field: raw client
+        // values (objects, arrays, numbers where strings belong) must
+        // never reach the database.
+        if (updates.special_requests !== undefined &&
+            updates.special_requests !== null &&
+            cleanString(updates.special_requests, 2000, false) === null) {
+            return res.status(400).json({ error: 'Invalid special_requests' });
+        }
+        if (updates.contact_email !== undefined) {
+            if (updates.contact_email === null || updates.contact_email === '') {
+                updates.contact_email = null;
+            } else if (!isEmail(updates.contact_email)) {
+                return res.status(400).json({ error: 'Invalid contact_email' });
+            }
+        }
+        if (updates.contact_phone !== undefined &&
+            updates.contact_phone !== null &&
+            cleanString(updates.contact_phone, 30, false) === null) {
+            return res.status(400).json({ error: 'Invalid contact_phone' });
+        }
+        if (updates.passenger_details !== undefined &&
+            (!Array.isArray(updates.passenger_details) || updates.passenger_details.length > 20 ||
+             updates.passenger_details.some((p: any) => !p || typeof p !== 'object' || Array.isArray(p)))) {
+            return res.status(400).json({ error: 'Invalid passenger_details' });
         }
         if (updates.status !== undefined &&
             !['PENDING', 'CONFIRMED', 'PAID', 'CANCELLED', 'COMPLETED'].includes(updates.status)) {
             return res.status(400).json({ error: 'Invalid status' });
         }
         if (updates.travel_date !== undefined) {
-            if (updates.travel_date !== null && Number.isNaN(Date.parse(updates.travel_date))) {
+            if (updates.travel_date !== null &&
+                (typeof updates.travel_date !== 'string' || Number.isNaN(Date.parse(updates.travel_date)))) {
                 return res.status(400).json({ error: 'Invalid travel_date' });
             }
             updates.travel_date = updates.travel_date
                 ? new Date(updates.travel_date).toISOString().slice(0, 10) : null;
+        }
+        if (updates.total_amount !== undefined) {
+            const amount = updates.total_amount;
+            if (typeof amount !== 'number' || !Number.isFinite(amount) ||
+                amount <= 0 || amount > 100_000_000) {
+                return res.status(400).json({ error: 'total_amount must be a positive amount' });
+            }
+            if (!isCustomPricedBooking(existingBooking)) {
+                return res.status(400).json({
+                    error: 'Package booking prices come from the package and cannot be changed here',
+                });
+            }
+            const resultingStatus = updates.status ?? existingBooking.status;
+            if (resultingStatus !== 'CONFIRMED') {
+                return res.status(400).json({
+                    error: 'total_amount can only be set when confirming a custom booking',
+                });
+            }
+        }
+        // Confirming a legacy 'package' row with no package_id (client
+        // priced) reclassifies it as custom, which is what makes it
+        // payable after admin review (see bookingRules.ts).
+        if (isAdmin && updates.status === 'CONFIRMED' &&
+            existingBooking.booking_type === 'package' && !existingBooking.package_id) {
+            updates.booking_type = 'custom';
         }
         if (Object.keys(updates).length === 0) {
             return res.status(400).json({ error: 'No editable fields provided' });
@@ -303,46 +363,22 @@ router.post('/:id/payment', requireAuth, async (req: Request, res: Response) => 
             return res.status(403).json({ error: 'Access denied' });
         }
 
-        const payableError = bookingPayableError(booking);
-        if (payableError) {
-            return res.status(400).json({ error: payableError });
-        }
-
-        const paymentReference = generatePaymentReference();
-        const paymentData = await initializePayment({
+        const result = await initializeBookingPayment({
+            bookingId: id,
+            userId: req.user.id,
             email: req.user.email,
-            amount: ngnToKobo(Number(booking.total_amount)),
-            reference: paymentReference,
-            callback_url: `${process.env.CLIENT_URL}/booking/confirm/${id}`,
-            metadata: {
-                booking_id: booking.id,
-                booking_reference: booking.booking_reference,
-                package_title: booking.packages?.title,
-                user_id: req.user.id
-            }
+            callbackUrl: `${process.env.CLIENT_URL}/booking/confirm/${id}`,
         });
-
-        await execute(
-            `INSERT INTO payments
-                (id, booking_id, user_id, amount, currency, payment_method,
-                 payment_reference, paystack_reference, status, metadata)
-             VALUES (?, ?, ?, ?, 'NGN', 'paystack', ?, ?, 'PENDING', ?)`,
-            [
-                crypto.randomUUID(), booking.id, req.user.id, Number(booking.total_amount),
-                paymentReference, paymentData.data.reference,
-                JSON.stringify({
-                    authorization_url: paymentData.data.authorization_url,
-                    access_code: paymentData.data.access_code,
-                }),
-            ]
-        );
+        if (!result.ok) {
+            return res.status(result.status).json({ error: result.error });
+        }
 
         res.json({
             success: true,
             payment: {
-                reference: paymentReference,
-                authorization_url: paymentData.data.authorization_url,
-                access_code: paymentData.data.access_code
+                reference: result.reference,
+                authorization_url: result.authorization_url,
+                access_code: result.access_code
             }
         });
     } catch (error: any) {

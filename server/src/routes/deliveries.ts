@@ -5,6 +5,19 @@ import { parsePagination } from '../utils/validate.js';
 
 const router = Router();
 
+// A delivery is downloadable only while available and unexpired.
+export const deliveryDownloadError = (
+    delivery: any,
+    nowMs: number = Date.now()
+): string | null => {
+    if (!delivery) return 'Delivery not found or access denied';
+    if (delivery.status !== 'available') return 'This delivery is no longer available';
+    if (delivery.expires_at && new Date(delivery.expires_at).getTime() <= nowMs) {
+        return 'This delivery has expired';
+    }
+    return null;
+};
+
 // Get user's deliveries (nested booking + package title, as before)
 router.get('/my-deliveries', requireAuth, async (req: any, res) => {
     try {
@@ -45,6 +58,10 @@ router.get('/download/:id', requireAuth, async (req: any, res) => {
         );
         if (!delivery) {
             return res.status(404).json({ error: 'Delivery not found or access denied' });
+        }
+        const downloadError = deliveryDownloadError(delivery);
+        if (downloadError) {
+            return res.status(410).json({ error: downloadError });
         }
 
         await execute(

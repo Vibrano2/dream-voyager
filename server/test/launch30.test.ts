@@ -52,7 +52,9 @@ test('01: list scoping never widens for non-admins', () => {
 
 test('01/03: routes scope owned queries in SQL and gate admin by scope', () => {
     const payments = readSrc('src/routes/payments.ts');
-    assert.match(payments, /WHERE id = \? AND user_id = \?/); // initialize
+    // Initialize logic lives in the shared paymentInit service.
+    const paymentInit = readSrc('src/services/paymentInit.ts');
+    assert.match(paymentInit, /WHERE id = \? AND user_id = \?/); // initialize
     assert.match(payments, /payment_reference = \? AND user_id = \?/); // verify
     assert.match(payments, /WHERE pay\.user_id = \?/); // list
     const deliveries = readSrc('src/routes/deliveries.ts');

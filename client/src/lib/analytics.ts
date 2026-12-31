@@ -1,10 +1,14 @@
-// Google Analytics seam with Consent Mode v2 defaults.
+// Google Analytics and Google AdSense seams, gated by the consent banner.
 //
-// Only active when VITE_GA_MEASUREMENT_ID is set at build time; unset means
-// nothing loads and no Google request is made. When set, gtag loads with
-// every consent type denied by default, then the banner choice updates
-// analytics_storage (ad_storage / ad_user_data / ad_personalization stay
-// denied, this site runs no Google ads tags).
+// GA is only active when VITE_GA_MEASUREMENT_ID is set at build time; unset
+// means no GA request is made. When set, gtag loads with every consent type
+// denied by default, then the banner choice updates analytics_storage
+// (ad_storage / ad_user_data / ad_personalization stay denied for GA).
+//
+// AdSense is separate: its script is injected by loadGoogleAdSense(), which
+// ConsentBanner calls only after the visitor accepts analytics and
+// advertising cookies. Before that choice, or after a reject or a Global
+// Privacy Control signal, no AdSense script is requested.
 
 declare global {
     interface Window {
@@ -36,6 +40,21 @@ export const initGoogleAnalytics = (analyticsGranted: boolean): void => {
     script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(GA_ID)}`;
     document.head.appendChild(script);
     if (analyticsGranted) updateGoogleConsent(true);
+};
+
+const ADSENSE_CLIENT = 'ca-pub-4568300793578913';
+let adsenseLoaded = false;
+
+/** Load Google AdSense. Call only after the visitor accepts advertising cookies. */
+export const loadGoogleAdSense = (): void => {
+    if (adsenseLoaded || document.getElementById('dv-adsense-script')) return;
+    adsenseLoaded = true;
+    const script = document.createElement('script');
+    script.id = 'dv-adsense-script';
+    script.async = true;
+    script.crossOrigin = 'anonymous';
+    script.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT}`;
+    document.head.appendChild(script);
 };
 
 export const updateGoogleConsent = (analyticsGranted: boolean): void => {

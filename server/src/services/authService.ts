@@ -48,7 +48,9 @@ export interface AuthRepo {
         tokenHash: string; expiresAt: Date;
     }): Promise<void>;
     findRefreshByHash(tokenHash: string): Promise<RefreshTokenRecord | null>;
-    markRefreshReplaced(id: string, replacedById: string): Promise<void>;
+    // Conditional: only succeeds if the token is not already replaced
+    // or revoked. Returns false when a concurrent rotation won.
+    markRefreshReplaced(id: string, replacedById: string): Promise<boolean>;
     revokeRefreshFamily(familyId: string): Promise<void>;
     revokeAllRefreshForUser(userId: string): Promise<void>;
     insertAuthToken(rec: {
@@ -56,7 +58,9 @@ export interface AuthRepo {
         tokenHash: string; expiresAt: Date;
     }): Promise<void>;
     findAuthTokenByHash(tokenHash: string): Promise<AuthTokenRecord | null>;
-    markAuthTokenUsed(id: string): Promise<void>;
+    // Conditional single-use consumption (used_at IS NULL). Returns
+    // false when a concurrent request already consumed the token.
+    markAuthTokenUsed(id: string): Promise<boolean>;
 }
 
 const USER_COLUMNS =
@@ -96,10 +100,12 @@ export const mysqlAuthRepo: AuthRepo = {
             [tokenHash]
         ),
     markRefreshReplaced: async (id, replacedById) => {
-        await execute(
-            'UPDATE refresh_tokens SET replaced_by_id = ?, revoked_at = UTC_TIMESTAMP(3) WHERE id = ?',
+        const result = await execute(
+            `UPDATE refresh_tokens SET replaced_by_id = ?, revoked_at = UTC_TIMESTAMP(3)
+             WHERE id = ? AND replaced_by_id IS NULL AND revoked_at IS NULL`,
             [replacedById, id]
         );
+        return result.affectedRows === 1;
     },
     revokeRefreshFamily: async (familyId) => {
         await execute(
@@ -126,7 +132,11 @@ export const mysqlAuthRepo: AuthRepo = {
             [tokenHash]
         ),
     markAuthTokenUsed: async (id) => {
-        await execute('UPDATE auth_tokens SET used_at = UTC_TIMESTAMP(3) WHERE id = ?', [id]);
+        const result = await execute(
+            'UPDATE auth_tokens SET used_at = UTC_TIMESTAMP(3) WHERE id = ? AND used_at IS NULL',
+            [id]
+        );
+        return result.affectedRows === 1;
     },
 };
 
@@ -151,11 +161,12 @@ export const publicUser = (user: UserRow) => ({
 const issueSession = async (
     repo: AuthRepo,
     user: UserRow,
-    familyId: string = crypto.randomUUID()
+    familyId: string = crypto.randomUUID(),
+    successor?: { id: string; refreshToken: string }
 ): Promise<Session> => {
-    const refreshToken = generateOpaqueToken();
+    const refreshToken = successor?.refreshToken ?? generateOpaqueToken();
     await repo.insertRefreshToken({
-        id: crypto.randomUUID(),
+        id: successor?.id ?? crypto.randomUUID(),
         userId: user.id,
         familyId,
         tokenHash: hashToken(refreshToken),
@@ -171,10 +182,20 @@ const issueSession = async (
 };
 
 export class AuthError extends Error {
-    constructor(public status: number, message: string) {
+    constructor(
+        public status: number,
+        message: string,
+        public code?: string
+    ) {
         super(message);
     }
 }
+
+// Valid-format bcrypt hash (of a throwaway string) so login attempts
+// for unknown emails run the same expensive compare as real accounts
+// and timing does not reveal whether the account exists.
+export const DUMMY_PASSWORD_HASH =
+    '$2b$12$id/YgIVvAu9ePYp2Cveo7OaPsVpKFPpStdyaYdlit2tshsdYLbrDS';
 
 export const signupUser = async (
     repo: AuthRepo,
@@ -217,16 +238,25 @@ export const signupUser = async (
 export const loginUser = async (
     repo: AuthRepo,
     email: string,
-    password: string
+    password: string,
+    options: { requireEmailVerification?: boolean } = {}
 ): Promise<{ user: UserRow; session: Session }> => {
     const user = await repo.findUserByEmail(email.toLowerCase());
-    // Compare against a dummy hash for unknown emails so response timing
-    // does not reveal whether the account exists.
-    const hash = user?.password_hash ||
-        '$2a$12$invalidinvalidinvalidinvalidinvalidinvalidinvalidinv';
+    const hash = user?.password_hash || DUMMY_PASSWORD_HASH;
     const ok = await bcrypt.compare(password, hash).catch(() => false);
     if (!user || !user.password_hash || !ok) {
         throw new AuthError(401, 'Invalid email or password');
+    }
+    // Settings flag: when verification is required, an unverified
+    // account cannot log in until it clicks the verification link.
+    // Checked only after credentials pass, so it leaks nothing to
+    // anyone who does not already know the password.
+    if (options.requireEmailVerification && !user.email_verified_at) {
+        throw new AuthError(
+            403,
+            'Please verify your email address before logging in',
+            'EMAIL_VERIFICATION_REQUIRED'
+        );
     }
     return { user, session: await issueSession(repo, user) };
 };
@@ -249,10 +279,18 @@ export const refreshSession = async (
     const user = await repo.findUserById(record.user_id);
     if (!user) throw new AuthError(401, 'Invalid refresh token');
 
-    const session = await issueSession(repo, user, record.family_id);
-    // issueSession inserted the successor; link the old token to it.
-    const successor = await repo.findRefreshByHash(hashToken(session.refresh_token));
-    if (successor) await repo.markRefreshReplaced(record.id, successor.id);
+    // Claim the rotation atomically before issuing the successor: the
+    // conditional update only succeeds if this token is still
+    // unreplaced/unrevoked, so two concurrent refreshes with the same
+    // token cannot both succeed. The loser is treated as reuse and
+    // the whole family is revoked.
+    const successor = { id: crypto.randomUUID(), refreshToken: generateOpaqueToken() };
+    const claimed = await repo.markRefreshReplaced(record.id, successor.id);
+    if (!claimed) {
+        await repo.revokeRefreshFamily(record.family_id);
+        throw new AuthError(401, 'Invalid refresh token');
+    }
+    const session = await issueSession(repo, user, record.family_id, successor);
     return { user, session };
 };
 
@@ -289,7 +327,9 @@ export const verifyEmailWithToken = async (repo: AuthRepo, token: string): Promi
     if (!isAuthTokenUsable(record, 'email_verification') || !record) {
         throw new AuthError(400, 'Invalid or expired verification token');
     }
-    await repo.markAuthTokenUsed(record.id);
+    if (!(await repo.markAuthTokenUsed(record.id))) {
+        throw new AuthError(400, 'Invalid or expired verification token');
+    }
     await repo.markEmailVerified(record.user_id);
 };
 
@@ -302,8 +342,11 @@ export const resetPasswordWithToken = async (
     if (!isAuthTokenUsable(record, 'password_reset') || !record) {
         throw new AuthError(400, 'Invalid or expired reset token');
     }
-    await repo.markAuthTokenUsed(record.id);
-    await repo.updatePassword(record.user_id, await bcrypt.hash(newPassword, BCRYPT_ROUNDS));
+    const passwordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+    if (!(await repo.markAuthTokenUsed(record.id))) {
+        throw new AuthError(400, 'Invalid or expired reset token');
+    }
+    await repo.updatePassword(record.user_id, passwordHash);
     // A reset kills every existing session.
     await repo.revokeAllRefreshForUser(record.user_id);
 };

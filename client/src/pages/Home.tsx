@@ -13,8 +13,8 @@ const Home = () => {
         (async () => {
             try {
                 const [dubai, europe] = await Promise.all([
-                    fetchPackages('dubai'),
-                    fetchPackages('europe')
+                    fetchPackages('dubai', 4),
+                    fetchPackages('europe', 4)
                 ]);
                 if (!cancelled) {
                     setDubaiSpecials(dubai.slice(0, 4));

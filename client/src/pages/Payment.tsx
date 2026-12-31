@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import { CreditCard, Shield, CheckCircle, AlertCircle } from 'lucide-react';
 import api from '../services/api';
 import { useAuth } from '../features/auth/context/AuthContext';
@@ -11,11 +11,12 @@ interface BookingDetails {
     passengers: number;
     total_amount: number;
     status: string;
+    booking_type?: string;
     packages: {
         title: string;
         location: string;
         image_url?: string;
-    };
+    } | null;
 }
 
 const Payment = () => {
@@ -137,17 +138,17 @@ const Payment = () => {
                         <div className="mb-8">
                             <h2 className="text-xl font-bold text-slate-800 mb-4">Booking Summary</h2>
                             <div className="bg-slate-50 rounded-lg p-6">
-                                <div className="flex gap-4 mb-4">
-                                    {booking.packages.image_url && (
+                                <div className="flex flex-wrap gap-4 mb-4">
+                                    {booking.packages?.image_url && (
                                         <img loading="lazy" decoding="async"
                                             src={booking.packages.image_url}
-                                            alt={booking.packages.title}
+                                            alt={booking.packages.title || 'Booking'}
                                             className="w-24 h-24 object-cover rounded-lg"
                                         />
                                     )}
-                                    <div>
-                                        <h3 className="text-lg font-semibold text-slate-800">{booking.packages.title}</h3>
-                                        <p className="text-slate-600">{booking.packages.location}</p>
+                                    <div className="min-w-0">
+                                        <h3 className="text-lg font-semibold text-slate-800 break-words">{booking.packages?.title || (booking.booking_type ? `${booking.booking_type} booking` : 'Custom booking')}</h3>
+                                        {booking.packages?.location && <p className="text-slate-600">{booking.packages.location}</p>}
                                     </div>
                                 </div>
                                 <div className="grid grid-cols-2 gap-4 text-sm">
@@ -171,7 +172,7 @@ const Payment = () => {
                             <div className="bg-blue-50 rounded-lg p-6">
                                 <div className="flex justify-between items-center mb-2">
                                     <span className="text-slate-600">Subtotal</span>
-                                    <span className="font-medium">₦{booking.total_amount.toLocaleString()}</span>
+                                    <span className="font-medium">₦{Number(booking.total_amount || 0).toLocaleString()}</span>
                                 </div>
                                 <div className="flex justify-between items-center mb-2">
                                     <span className="text-slate-600">Service Fee</span>
@@ -180,7 +181,7 @@ const Payment = () => {
                                 <div className="border-t border-blue-200 pt-3 mt-3">
                                     <div className="flex justify-between items-center">
                                         <span className="text-lg font-bold text-slate-800">Total Amount</span>
-                                        <span className="text-2xl font-bold text-blue-600">₦{booking.total_amount.toLocaleString()}</span>
+                                        <span className="text-2xl font-bold text-blue-600">₦{Number(booking.total_amount || 0).toLocaleString()}</span>
                                     </div>
                                 </div>
                             </div>
@@ -209,13 +210,16 @@ const Payment = () => {
                             ) : (
                                 <>
                                     <CreditCard size={20} />
-                                    Pay ₦{booking.total_amount.toLocaleString()} with Paystack
+                                    Pay ₦{Number(booking.total_amount || 0).toLocaleString()} with Paystack
                                 </>
                             )}
                         </button>
 
                         <p className="text-center text-xs text-slate-500 mt-4">
-                            By proceeding, you agree to our Terms of Service and Privacy Policy
+                            By proceeding, you agree to our{' '}
+                            <Link to="/terms" className="underline hover:text-[#F49129]">Terms of Service</Link>,{' '}
+                            <Link to="/privacy" className="underline hover:text-[#F49129]">Privacy Policy</Link> and{' '}
+                            <Link to="/refund" className="underline hover:text-[#F49129]">Refund Policy</Link>.
                         </p>
                     </div>
                 </div>

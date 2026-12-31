@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plane, Calendar, Users, MapPin, ArrowRight, Search, Filter, Star, Clock, X, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Plane, Calendar, Users, MapPin, ArrowRight, Search, Star, Clock, X, CheckCircle2, AlertCircle } from 'lucide-react';
 import api from '../services/api';
 import { useAuth } from '../features/auth/context/AuthContext';
 import PhoneConsent from '../components/common/PhoneConsent';
@@ -19,8 +19,6 @@ interface Flight {
     priceNumeric: number;
     stops: number;
     class: string;
-    availableSeats: number;
-    flightNumber: string;
 }
 
 const sampleFlights: Flight[] = [
@@ -36,9 +34,7 @@ const sampleFlights: Flight[] = [
         price: "₦850,000",
         priceNumeric: 850000,
         stops: 0,
-        class: "Economy",
-        availableSeats: 12,
-        flightNumber: "EK783"
+        class: "Economy"
     },
     {
         id: 2,
@@ -52,9 +48,7 @@ const sampleFlights: Flight[] = [
         price: "₦780,000",
         priceNumeric: 780000,
         stops: 0,
-        class: "Economy",
-        availableSeats: 8,
-        flightNumber: "BA075"
+        class: "Economy"
     },
     {
         id: 3,
@@ -68,9 +62,7 @@ const sampleFlights: Flight[] = [
         price: "₦720,000",
         priceNumeric: 720000,
         stops: 1,
-        class: "Economy",
-        availableSeats: 15,
-        flightNumber: "QR521"
+        class: "Economy"
     }
 ];
 
@@ -142,10 +134,10 @@ const Flights = () => {
                     age: 0, // Can be collected if needed
                     passport: ''
                 }],
-                special_requests: `Flight: ${selectedFlight.airline} ${selectedFlight.flightNumber} | ${selectedFlight.departure} → ${selectedFlight.arrival} | ${bookingData.specialRequests}`,
+                special_requests: `Example flight option: ${selectedFlight.airline} | ${selectedFlight.departure} → ${selectedFlight.arrival} | ${bookingData.specialRequests}`,
                 contact_email: bookingData.email,
                 contact_phone: bookingData.phone,
-                custom_price: selectedFlight.priceNumeric * 1.1, // Include 10% tax
+                custom_price: selectedFlight.priceNumeric * bookingData.seatsRequested * 1.1, // Example total: per-seat price x seats x 1.1 taxes and fees, matching the modal total
                 booking_type: 'flight',
                 phone_marketing_consent: phoneMarketingConsent,
                 ...getAttribution()
@@ -194,7 +186,7 @@ const Flights = () => {
                             Find Your Perfect Flight
                         </h1>
                         <p className="text-lg text-slate-300">
-                            Search and compare flights from top airlines worldwide. Best prices guaranteed.
+                            Tell us your route and dates. The options below are examples for planning, and our team confirms live availability and the final price before you pay.
                         </p>
                     </div>
 
@@ -340,14 +332,9 @@ const Flights = () => {
                 <div className="container mx-auto px-4 py-16">
                     <div className="flex justify-between items-center mb-8">
                         <div>
-                            <h2 className="font-heading text-3xl font-bold mb-2">Indicative Flight Options</h2>
-                            <p className="text-slate-500 text-sm mb-4">Prices are indicative. Our team confirms live availability and the final fare before you pay.</p>
-                            <p className="text-slate-600">Found {sampleFlights.length} flights for your search</p>
+                            <h2 className="font-heading text-3xl font-bold mb-2">Example Flight Options</h2>
+                            <p className="text-slate-600">Example options for planning. Our team confirms live availability and the final price before you pay, so the airline, times and fare for your dates may differ.</p>
                         </div>
-                        <button className="flex items-center gap-2 px-6 py-3 bg-white border border-slate-200 rounded-xl hover:border-[#F49129] transition-colors font-semibold">
-                            <Filter size={20} />
-                            Filters
-                        </button>
                     </div>
 
                     <div className="space-y-6">
@@ -359,7 +346,7 @@ const Flights = () => {
                                         <img loading="lazy" decoding="async" src={flight.logo} alt={flight.airline} className="w-16 h-16 rounded-xl object-cover" />
                                         <div>
                                             <h3 className="font-bold text-lg">{flight.airline}</h3>
-                                            <p className="text-sm text-slate-500">{flight.flightNumber}</p>
+                                            <p className="text-sm text-slate-500">Example option</p>
                                             <p className="text-xs text-slate-400">{flight.class}</p>
                                         </div>
                                     </div>
@@ -394,20 +381,16 @@ const Flights = () => {
 
                                     {/* Price & Book */}
                                     <div className="lg:w-48 text-center lg:text-right border-t lg:border-t-0 lg:border-l border-slate-100 pt-4 lg:pt-0 lg:pl-6">
-                                        <div className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold mb-2 ${flight.availableSeats <= 5 ? 'bg-red-100 text-red-700' :
-                                            flight.availableSeats <= 10 ? 'bg-orange-100 text-orange-700' :
-                                                'bg-green-100 text-green-700'
-                                            }`}>
-                                            <Users size={12} />
-                                            {flight.availableSeats} seats left
+                                        <div className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold mb-2 bg-slate-100 text-slate-700">
+                                            Example option, not live inventory
                                         </div>
-                                        <p className="text-sm text-slate-500 mb-1">From</p>
+                                        <p className="text-sm text-slate-500 mb-1">Example price from</p>
                                         <p className="text-3xl font-bold text-slate-900 mb-3">{flight.price}</p>
                                         <button
                                             onClick={() => handleBookFlight(flight)}
                                             className="w-full btn-accent py-3 flex items-center justify-center gap-2"
                                         >
-                                            Book Now
+                                            Request this option
                                             <ArrowRight size={18} />
                                         </button>
                                     </div>
@@ -428,8 +411,8 @@ const Flights = () => {
                                 <div className="bg-gradient-to-r from-[#F49129] to-[#d67a1f] text-white p-6 rounded-t-3xl">
                                     <div className="flex justify-between items-start mb-4">
                                         <div>
-                                            <h2 className="font-heading text-2xl font-bold mb-2">Complete Your Booking</h2>
-                                            <p className="text-white/90">{selectedFlight.airline} - {selectedFlight.flightNumber}</p>
+                                            <h2 className="font-heading text-2xl font-bold mb-2">Request This Flight Option</h2>
+                                            <p className="text-white/90">{selectedFlight.airline}, example option. Our team confirms live availability and the final price before payment.</p>
                                         </div>
                                         <button
                                             onClick={() => setShowBookingModal(false)}
@@ -498,13 +481,13 @@ const Flights = () => {
                                                 onChange={(e) => setBookingData({ ...bookingData, seatsRequested: parseInt(e.target.value) })}
                                                 className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#F49129] appearance-none"
                                             >
-                                                {Array.from({ length: Math.min(selectedFlight.availableSeats, 8) }, (_, i) => i + 1).map(num => (
+                                                {Array.from({ length: 8 }, (_, i) => i + 1).map(num => (
                                                     <option key={num} value={num}>{num} {num === 1 ? 'Seat' : 'Seats'}</option>
                                                 ))}
                                             </select>
                                             <p className="text-xs text-slate-500 mt-1">
                                                 <AlertCircle size={12} className="inline mr-1" />
-                                                {selectedFlight.availableSeats} seats available
+                                                Availability is confirmed by our team for your dates.
                                             </p>
                                         </div>
 
@@ -523,7 +506,7 @@ const Flights = () => {
 
                                     {/* Price Summary */}
                                     <div className="bg-slate-50 rounded-2xl p-6 mb-6">
-                                        <h3 className="font-bold text-lg mb-4">Price Summary</h3>
+                                        <h3 className="font-bold text-lg mb-4">Example Price Summary</h3>
                                         <div className="space-y-2 mb-4">
                                             <div className="flex justify-between text-slate-600">
                                                 <span>{bookingData.seatsRequested} × {selectedFlight.price}</span>
@@ -564,7 +547,7 @@ const Flights = () => {
                                             </>
                                         ) : (
                                             <>
-                                                Confirm Booking
+                                                Send Request
                                                 <CheckCircle2 size={20} />
                                             </>
                                         )}
@@ -591,7 +574,7 @@ const Flights = () => {
                     <div className="text-center mb-12">
                         <h2 className="font-heading text-3xl md:text-4xl font-bold mb-4">Why Book With Us?</h2>
                         <p className="text-slate-600 max-w-2xl mx-auto">
-                            We partner with the world's leading airlines to bring you the best deals and service
+                            We help you plan the route, then confirm live availability and the final fare with the airline before you pay
                         </p>
                     </div>
 
@@ -600,16 +583,16 @@ const Flights = () => {
                             <div className="w-16 h-16 bg-gradient-to-br from-[#38BDF8] to-[#0EA5E9] rounded-2xl flex items-center justify-center mx-auto mb-4">
                                 <Star size={32} className="text-white" />
                             </div>
-                            <h3 className="font-heading text-xl font-bold mb-3">Best Price Guarantee</h3>
-                            <p className="text-slate-600">Find a lower price? We'll match it and give you an extra 5% off</p>
+                            <h3 className="font-heading text-xl font-bold mb-3">Clear Quoted Price</h3>
+                            <p className="text-slate-600">Example prices are for planning. We confirm the final fare for your dates before you pay.</p>
                         </div>
 
                         <div className="bg-white p-8 rounded-2xl shadow-lg border border-slate-100 text-center">
                             <div className="w-16 h-16 bg-gradient-to-br from-[#F49129] to-[#d67a1f] rounded-2xl flex items-center justify-center mx-auto mb-4">
                                 <Clock size={32} className="text-white" />
                             </div>
-                            <h3 className="font-heading text-xl font-bold mb-3">24/7 Support</h3>
-                            <p className="text-slate-600">Our travel experts are available round the clock to assist you</p>
+                            <h3 className="font-heading text-xl font-bold mb-3">Help With Your Trip</h3>
+                            <p className="text-slate-600">Contact our team by phone or email and we will help with your booking questions.</p>
                         </div>
 
                         <div className="bg-white p-8 rounded-2xl shadow-lg border border-slate-100 text-center">
@@ -617,7 +600,7 @@ const Flights = () => {
                                 <Plane size={32} className="text-white" />
                             </div>
                             <h3 className="font-heading text-xl font-bold mb-3">Flexible Booking</h3>
-                            <p className="text-slate-600">Free cancellation and date changes on selected flights</p>
+                            <p className="text-slate-600">Cancellation and date change terms depend on the airline fare rules and are confirmed before payment.</p>
                         </div>
                     </div>
                 </div>

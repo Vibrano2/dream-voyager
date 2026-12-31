@@ -105,9 +105,13 @@ router.post('/', async (req: Request, res: Response) => {
 /**
  * POST /api/inquiries/newsletter
  * Newsletter signup. Duplicate emails are a quiet success (no
- * enumeration). Re-subscribing after an unsubscribe is a re-opt-in:
- * unsubscribed_at clears and the unsubscribe token rotates. Optional
- * utm fields / landing_page/referrer are persisted (latest non-null wins).
+ * enumeration). This public endpoint must NOT clear unsubscribed_at
+ * or rotate the unsubscribe token for an existing row: anyone can
+ * submit anyone else's email, so doing either would let a stranger
+ * re-subscribe an unsubscribed person or break their unsubscribe
+ * link. Re-opt-in after unsubscribe needs a confirmed flow (email
+ * link), not this form. Optional utm fields / landing_page/referrer
+ * are persisted (latest non-null wins).
  */
 router.post('/newsletter', async (req: Request, res: Response) => {
     try {
@@ -132,8 +136,6 @@ router.post('/newsletter', async (req: Request, res: Response) => {
                      landing_page, referrer, unsubscribe_token_hash, unsubscribed_at)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
                  ON DUPLICATE KEY UPDATE
-                    unsubscribe_token_hash = VALUES(unsubscribe_token_hash),
-                    unsubscribed_at = NULL,
                     utm_source = COALESCE(VALUES(utm_source), utm_source),
                     utm_medium = COALESCE(VALUES(utm_medium), utm_medium),
                     utm_campaign = COALESCE(VALUES(utm_campaign), utm_campaign),

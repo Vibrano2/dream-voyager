@@ -18,8 +18,10 @@ const Hero = () => {
             <div className="absolute inset-0 z-0">
                 <div className="absolute inset-0 bg-black/40 z-10" /> {/* Overlay for readability */}
                 <img
-                    src="/hero-cinematic.png"
+                    src="/hero-cinematic.webp"
                     alt="Dream Voyager travel"
+                    fetchPriority="high"
+                    decoding="async"
                     className="w-full h-full object-cover"
                 />
             </div>

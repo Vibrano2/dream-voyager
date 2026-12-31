@@ -39,9 +39,14 @@ const makeRepo = () => {
         },
         findRefreshByHash: async (h) => refresh.get(h) ?? null,
         markRefreshReplaced: async (id, by) => {
+            // Conditional, like the SQL: only if not replaced/revoked.
             for (const r of refresh.values()) {
-                if (r.id === id) { r.replaced_by_id = by; r.revoked_at = new Date(); }
+                if (r.id === id && !r.replaced_by_id && !r.revoked_at) {
+                    r.replaced_by_id = by; r.revoked_at = new Date();
+                    return true;
+                }
             }
+            return false;
         },
         revokeRefreshFamily: async (familyId) => {
             for (const r of refresh.values()) {
@@ -61,7 +66,11 @@ const makeRepo = () => {
         },
         findAuthTokenByHash: async (h) => authTokens.get(h) ?? null,
         markAuthTokenUsed: async (id) => {
-            for (const t of authTokens.values()) if (t.id === id) t.used_at = new Date();
+            // Conditional single-use, like the SQL (used_at IS NULL).
+            for (const t of authTokens.values()) {
+                if (t.id === id && !t.used_at) { t.used_at = new Date(); return true; }
+            }
+            return false;
         },
     };
     return { repo, users, refresh, authTokens };
@@ -178,4 +187,22 @@ test('refresh/auth-token policies: expiry and purpose checks', () => {
     assert.equal(isAuthTokenUsable({ ...rec, used_at: new Date() }, 'password_reset', now), false);
     assert.equal(isAuthTokenUsable({ ...rec, expires_at: new Date(now - 1) }, 'password_reset', now), false);
     assert.equal(hashToken('x').length, 64);
+});
+
+test('login blocked for unverified account when verification is required', async () => {
+    const { repo, users } = makeRepo();
+    const { user } = await signup(repo);
+    await assert.rejects(
+        () => loginUser(repo, 'ada@example.com', 'password123', { requireEmailVerification: true }),
+        (e: any) => e.status === 403 && e.code === 'EMAIL_VERIFICATION_REQUIRED'
+    );
+    // Wrong password still gets the generic 401, flag or not.
+    await assert.rejects(
+        () => loginUser(repo, 'ada@example.com', 'wrong-password', { requireEmailVerification: true }),
+        (e: any) => e.status === 401
+    );
+    users.get(user.id)!.email_verified_at = new Date();
+    const { session } = await loginUser(
+        repo, 'ada@example.com', 'password123', { requireEmailVerification: true });
+    assert.ok(session.access_token);
 });

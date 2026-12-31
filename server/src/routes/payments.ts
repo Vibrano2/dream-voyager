@@ -1,10 +1,14 @@
 import express, { Request, Response } from 'express';
 import crypto from 'crypto';
 import { requireAuth } from '../middleware/auth.js';
-import { initializePayment, verifyPayment, generatePaymentReference, ngnToKobo } from '../services/paystack.js';
+import {
+    verifyPayment, ngnToKobo, verifyPaystackSignature,
+    reducedSettlementMetadata, PaystackNotConfiguredError,
+} from '../services/paystack.js';
+import { initializeBookingPayment } from '../services/paymentInit.js';
+import { decideSettlement } from '../services/paymentRules.js';
 import { query, queryOne, execute, withTransaction, normalizeRow } from '../config/db.js';
 import { sendBookingConfirmation } from '../services/emailService.js';
-import { bookingPayableError } from '../services/bookingRules.js';
 import { parsePagination } from '../utils/validate.js';
 
 const router = express.Router();
@@ -46,7 +50,7 @@ const settleSuccessfulPayment = async (payment: any, paystackData: any, notifyEm
         if (paystackData.status !== 'success' || paidKobo !== expectedKobo || !currencyOk) {
             await execute(
                 "UPDATE payments SET status = 'FAILED', metadata = ? WHERE id = ?",
-                [JSON.stringify(paystackData), lockedPayment.id], conn
+                [JSON.stringify(reducedSettlementMetadata(paystackData)), lockedPayment.id], conn
             );
             console.error(
                 `[Payments] Amount/status mismatch for ${lockedPayment.payment_reference}: ` +
@@ -55,17 +59,68 @@ const settleSuccessfulPayment = async (payment: any, paystackData: any, notifyEm
             return { ok: false, error: 'Payment amount does not match booking total' };
         }
 
+        // Recheck booking state under the row lock: a charge that
+        // lands after the booking was paid (possibly via another
+        // payment), cancelled, or completed must not flip it. Record
+        // the payment as FAILED with needs_refund metadata and an
+        // audit entry so the refund is visible and traceable.
+        const otherSuccess = await queryOne(
+            `SELECT id FROM payments
+             WHERE booking_id = ? AND status = 'SUCCESS' AND id <> ? LIMIT 1 FOR UPDATE`,
+            [booking.id, lockedPayment.id], conn
+        );
+        const decision = decideSettlement({
+            bookingStatus: booking.status,
+            paymentStatus: lockedPayment.status,
+            hasOtherSuccessPayment: Boolean(otherSuccess),
+        });
+        if (decision.action === 'already-settled') {
+            return { ok: true, alreadySettled: true };
+        }
+        if (decision.action === 'needs-refund') {
+            await execute(
+                "UPDATE payments SET status = 'FAILED', metadata = ? WHERE id = ?",
+                [JSON.stringify(reducedSettlementMetadata(paystackData, {
+                    needs_refund: true,
+                    refund_reason: decision.reason,
+                    booking_status: booking.status,
+                    booking_id: booking.id,
+                })), lockedPayment.id], conn
+            );
+            try {
+                await execute(
+                    'INSERT INTO audit_log (id, actor_id, action, target_id, details) VALUES (?, ?, ?, ?, ?)',
+                    [crypto.randomUUID(), lockedPayment.user_id, 'payment.needs_refund', booking.id,
+                     JSON.stringify({
+                         payment_id: lockedPayment.id,
+                         reference: lockedPayment.payment_reference,
+                         reason: decision.reason,
+                         booking_status: booking.status,
+                         amount: Number(lockedPayment.amount),
+                     })],
+                    conn
+                );
+            } catch (auditError: any) {
+                if (auditError?.code !== 'ER_NO_SUCH_TABLE') throw auditError;
+                console.warn('[Payments] audit_log table missing, needs-refund recorded on payment only');
+            }
+            console.error(
+                `[Payments] Charge for ${lockedPayment.payment_reference} needs refund: ${decision.reason}`
+            );
+            return {
+                ok: false,
+                status: 409,
+                needsRefund: true,
+                error: 'This booking can no longer accept payment. Our team will refund this charge.',
+            };
+        }
+
         await execute(
             "UPDATE payments SET status = 'SUCCESS', metadata = ? WHERE id = ?",
-            [JSON.stringify(paystackData), lockedPayment.id], conn
+            [JSON.stringify(reducedSettlementMetadata(paystackData)), lockedPayment.id], conn
         );
-
-        let emailBooking: any = null;
-        if (booking.status !== 'PAID') {
-            await execute("UPDATE bookings SET status = 'PAID' WHERE id = ?", [booking.id], conn);
-            emailBooking = booking;
-        }
-        return { ok: true, alreadySettled: false, emailBooking };
+        await execute("UPDATE bookings SET status = 'PAID' WHERE id = ?", [booking.id], conn);
+        return { ok: true, alreadySettled: false, emailBooking: booking };
     });
 
     if (outcome.ok && outcome.emailBooking) {
@@ -96,58 +151,25 @@ router.post('/initialize', requireAuth, async (req: Request, res: Response) => {
     try {
         const { booking_id } = req.body ?? {};
 
-        if (!booking_id) {
+        if (!booking_id || typeof booking_id !== 'string') {
             return res.status(400).json({ error: 'booking_id is required' });
         }
 
-        const booking = await queryOne(
-            'SELECT * FROM bookings WHERE id = ? AND user_id = ? LIMIT 1',
-            [booking_id, req.user!.id]
-        );
-        if (!booking) {
-            return res.status(404).json({ error: 'Booking not found' });
-        }
-
-        const payableError = bookingPayableError(booking);
-        if (payableError) {
-            return res.status(400).json({ error: payableError });
-        }
-
-        const amount = Number(booking.total_amount);
-        const paymentReference = generatePaymentReference();
-
-        const paystackResponse = await initializePayment({
+        const result = await initializeBookingPayment({
+            bookingId: booking_id,
+            userId: req.user!.id,
             email: req.user!.email,
-            amount: ngnToKobo(amount),
-            reference: paymentReference,
-            metadata: {
-                booking_id,
-                user_id: req.user!.id,
-                booking_reference: booking.booking_reference
-            }
         });
-
-        const paymentId = crypto.randomUUID();
-        try {
-            await execute(
-                `INSERT INTO payments
-                    (id, booking_id, user_id, amount, currency, payment_method,
-                     payment_reference, paystack_reference, status)
-                 VALUES (?, ?, ?, ?, 'NGN', 'paystack', ?, ?, 'PENDING')`,
-                [paymentId, booking_id, req.user!.id, amount,
-                 paymentReference, paystackResponse.data.reference]
-            );
-        } catch (paymentError) {
-            console.error('Payment record creation error:', paymentError);
-            return res.status(500).json({ error: 'Failed to create payment record' });
+        if (!result.ok) {
+            return res.status(result.status).json({ error: result.error });
         }
-        const payment = await queryOne('SELECT * FROM payments WHERE id = ?', [paymentId]);
 
         res.status(200).json({
             message: 'Payment initialized successfully',
-            payment_url: paystackResponse.data.authorization_url,
-            reference: paymentReference,
-            payment: normalizeRow(payment)
+            payment_url: result.authorization_url,
+            reference: result.reference,
+            booking_id,
+            payment: normalizeRow(result.payment)
         });
     } catch (error: any) {
         console.error('Payment initialization error:', error);
@@ -172,7 +194,15 @@ router.get('/verify/:reference', requireAuth, async (req: Request, res: Response
             return res.status(404).json({ error: 'Payment not found' });
         }
 
-        const paystackResponse = await verifyPayment(reference);
+        let paystackResponse;
+        try {
+            paystackResponse = await verifyPayment(reference);
+        } catch (error: any) {
+            if (error instanceof PaystackNotConfiguredError) {
+                return res.status(503).json({ error: 'Payments are not configured' });
+            }
+            throw error;
+        }
         if (!paystackResponse.status || !paystackResponse.data) {
             return res.status(400).json({ error: 'Payment verification failed' });
         }
@@ -182,24 +212,31 @@ router.get('/verify/:reference', requireAuth, async (req: Request, res: Response
         if (paymentData.status !== 'success') {
             if (payment.status === 'PENDING') {
                 await execute(
-                    "UPDATE payments SET status = 'FAILED', metadata = ? WHERE id = ?",
-                    [JSON.stringify(paymentData), payment.id]
+                    "UPDATE payments SET status = 'FAILED', metadata = ? WHERE id = ? AND status = 'PENDING'",
+                    [JSON.stringify(reducedSettlementMetadata(paymentData)), payment.id]
                 );
             }
             return res.status(200).json({
                 message: 'Payment not successful',
-                status: paymentData.status
+                status: paymentData.status,
+                booking_id: payment.booking_id,
+                reference
             });
         }
 
-        const result = await settleSuccessfulPayment(payment, paymentData, req.user!.email);
+        const result: any = await settleSuccessfulPayment(payment, paymentData, req.user!.email);
         if (!result.ok) {
-            return res.status(400).json({ error: result.error });
+            return res.status(result.status || 400).json({
+                error: result.error,
+                booking_id: payment.booking_id,
+                reference,
+            });
         }
 
         res.status(200).json({
             message: 'Payment verified successfully',
             status: paymentData.status,
+            booking_id: payment.booking_id,
             reference
         });
     } catch (error: any) {
@@ -218,19 +255,10 @@ router.post('/webhook', async (req: Request, res: Response) => {
         const secret = process.env.PAYSTACK_SECRET_KEY;
         if (!secret) {
             console.error('[Payments] PAYSTACK_SECRET_KEY not configured');
-            return res.status(500).json({ error: 'Webhook not configured' });
+            return res.status(503).json({ error: 'Webhook not configured' });
         }
 
-        const rawBody = req.rawBody;
-        const signature = req.headers['x-paystack-signature'];
-        if (!rawBody || typeof signature !== 'string') {
-            return res.status(400).json({ error: 'Invalid signature' });
-        }
-
-        const expected = crypto.createHmac('sha512', secret).update(rawBody).digest('hex');
-        const expectedBuf = Buffer.from(expected);
-        const signatureBuf = Buffer.from(signature);
-        if (expectedBuf.length !== signatureBuf.length || !crypto.timingSafeEqual(expectedBuf, signatureBuf)) {
+        if (!verifyPaystackSignature(req.rawBody, req.headers['x-paystack-signature'], secret)) {
             return res.status(400).json({ error: 'Invalid signature' });
         }
 

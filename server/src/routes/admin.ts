@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { query, queryOne, execute, buildUpdate, normalizeRow, normalizeRows } from '../config/db.js';
+import { query, queryOne, execute, buildUpdate, normalizeRow, normalizeRows, withTransaction } from '../config/db.js';
 import { requireAuth, requireScope } from '../middleware/auth.js';
 import {
     mysqlAdminRepo, allocateAdmin, updateAdminScopes, revokeAdmin,
@@ -8,6 +8,7 @@ import {
 import { isEmail } from '../utils/validate.js';
 import { listBookings } from '../services/bookingQueries.js';
 import { parsePagination, cleanString, cleanBoolean } from '../utils/validate.js';
+import { isCustomPricedBooking } from '../services/bookingRules.js';
 
 const router = Router();
 
@@ -18,6 +19,10 @@ router.use(requireAuth);
 // Never expose password_hash (or any future secret column) via the API.
 const SAFE_USER_COLUMNS = 'id, email, full_name, phone, role, avatar_url, email_verified_at, created_at, updated_at';
 const SETTINGS_BOOLEANS = ['maintenance_mode', 'allow_registration', 'require_email_verification'];
+// allow_registration and require_email_verification are enforced in
+// auth (see services/siteSettings.ts). maintenance_mode is stored only,
+// not enforced yet: it needs a frontend maintenance page plus an admin
+// bypass design before it can safely take the site down.
 
 // GET /api/admin/stats - Dashboard overview metrics
 router.get('/stats', requireScope('analytics', 'finance'), async (req, res) => {
@@ -55,16 +60,53 @@ router.get('/bookings', requireScope('bookings'), async (req, res) => {
     }
 });
 
-// PUT /api/admin/bookings/:id - Update booking status
+// PUT /api/admin/bookings/:id - Update booking status, and set
+// total_amount when confirming a custom-priced booking (the admin
+// reviewed price replaces the client-supplied estimate).
 router.put('/bookings/:id', requireScope('bookings'), async (req, res) => {
     try {
-        const { status } = req.body ?? {};
-        if (!['PENDING', 'CONFIRMED', 'PAID', 'CANCELLED', 'COMPLETED'].includes(status)) {
+        const { status, total_amount } = req.body ?? {};
+        if (status !== undefined &&
+            !['PENDING', 'CONFIRMED', 'PAID', 'CANCELLED', 'COMPLETED'].includes(status)) {
             return res.status(400).json({ error: 'Invalid status' });
         }
-        await execute('UPDATE bookings SET status = ? WHERE id = ?', [status, req.params.id]);
+        if (status === undefined && total_amount === undefined) {
+            return res.status(400).json({ error: 'No editable fields provided' });
+        }
+        const existing = await queryOne(
+            'SELECT * FROM bookings WHERE id = ? LIMIT 1', [req.params.id]
+        );
+        if (!existing) return res.status(404).json({ error: 'Booking not found' });
+
+        const updates: Record<string, any> = {};
+        if (status !== undefined) updates.status = status;
+        if (total_amount !== undefined) {
+            if (typeof total_amount !== 'number' || !Number.isFinite(total_amount) ||
+                total_amount <= 0 || total_amount > 100_000_000) {
+                return res.status(400).json({ error: 'total_amount must be a positive amount' });
+            }
+            if (!isCustomPricedBooking(existing)) {
+                return res.status(400).json({
+                    error: 'Package booking prices come from the package and cannot be changed here',
+                });
+            }
+            if ((status ?? existing.status) !== 'CONFIRMED') {
+                return res.status(400).json({
+                    error: 'total_amount can only be set when confirming a custom booking',
+                });
+            }
+            updates.total_amount = total_amount;
+        }
+        // Confirming a legacy 'package' row with no package_id (client
+        // priced) reclassifies it as custom so it becomes payable
+        // after admin review (see bookingRules.ts).
+        if (status === 'CONFIRMED' && existing.booking_type === 'package' && !existing.package_id) {
+            updates.booking_type = 'custom';
+        }
+
+        const { clause, params } = buildUpdate(updates);
+        await execute(`UPDATE bookings SET ${clause} WHERE id = ?`, [...params, req.params.id]);
         const data = await queryOne('SELECT * FROM bookings WHERE id = ?', [req.params.id]);
-        if (!data) return res.status(404).json({ error: 'Booking not found' });
         res.json(normalizeRow(data));
     } catch (error: any) {
         console.error('Admin booking update error:', error);
@@ -87,10 +129,24 @@ router.get('/users', requireScope('users'), async (req, res) => {
     }
 });
 
-// PUT /api/admin/users/:id - Update user role and/or profile fields
+// PUT /api/admin/users/:id - Update user role and/or profile fields.
+// A 'users'-scope admin cannot edit admin accounts at all (not even
+// name/phone) and cannot promote anyone to admin; admin allocation is
+// super-only via Admins. A super demoting the last super is blocked.
 router.put('/users/:id', requireScope('users'), async (req, res) => {
     try {
         const { role, full_name, phone } = req.body ?? {};
+        const target = await queryOne(
+            'SELECT id, role FROM profiles WHERE id = ? LIMIT 1', [req.params.id]
+        );
+        if (!target) return res.status(404).json({ error: 'User not found' });
+
+        const actorIsSuper = hasScope(req.scopes, 'super');
+        if (!actorIsSuper && target.role === 'admin') {
+            return res.status(403).json({
+                error: 'Only a super admin can edit admin accounts',
+            });
+        }
 
         const updates: Record<string, any> = {};
         if (role !== undefined) {
@@ -99,18 +155,10 @@ router.put('/users/:id', requireScope('users'), async (req, res) => {
             }
             updates.role = role;
         }
-        // Admin allocation is super-only: a 'users'-scope admin must not
-        // promote anyone (incl. themselves) to admin, that would mint
-        // a super via the legacy no-scope-rows path, nor demote an admin.
-        if (updates.role !== undefined && !hasScope(req.scopes, 'super')) {
-            const target = await queryOne(
-                'SELECT role FROM profiles WHERE id = ? LIMIT 1', [req.params.id]
-            );
-            if (updates.role === 'admin' || target?.role === 'admin') {
-                return res.status(403).json({
-                    error: 'Only a super admin can change admin roles, use Admin → Admins'
-                });
-            }
+        if (!actorIsSuper && updates.role === 'admin') {
+            return res.status(403).json({
+                error: 'Only a super admin can change admin roles, use Admins',
+            });
         }
         if (full_name !== undefined) {
             const cleaned = cleanString(full_name, 120);
@@ -126,8 +174,51 @@ router.put('/users/:id', requireScope('users'), async (req, res) => {
             return res.status(400).json({ error: 'No editable fields provided' });
         }
 
+        const demotingAdmin = target.role === 'admin' &&
+            updates.role !== undefined && updates.role !== 'admin';
+        if (demotingAdmin) {
+            // Block demoting the last super (including oneself): the
+            // site must always keep at least one super admin.
+            try {
+                const targetScopes = await query(
+                    'SELECT scope FROM admin_scopes WHERE profile_id = ?', [target.id]
+                );
+                if (targetScopes.some((r: any) => r.scope === 'super')) {
+                    const supers = await queryOne(
+                        `SELECT COUNT(DISTINCT profile_id) AS n FROM admin_scopes
+                         WHERE scope = 'super'`
+                    );
+                    if ((Number(supers?.n) || 0) <= 1) {
+                        return res.status(400).json({
+                            error: 'Cannot demote the last super admin',
+                        });
+                    }
+                }
+            } catch (error: any) {
+                if (error?.code !== 'ER_NO_SUCH_TABLE') throw error;
+            }
+        }
+
         const { clause, params } = buildUpdate(updates);
-        await execute(`UPDATE profiles SET ${clause} WHERE id = ?`, [...params, req.params.id]);
+        if (demotingAdmin) {
+            // Clear scope rows with the demotion so a later promotion
+            // cannot resurrect the old scopes.
+            await withTransaction(async (conn) => {
+                try {
+                    await execute(
+                        'DELETE FROM admin_scopes WHERE profile_id = ?', [target.id], conn as any
+                    );
+                } catch (error: any) {
+                    if (error?.code !== 'ER_NO_SUCH_TABLE') throw error;
+                }
+                await execute(
+                    `UPDATE profiles SET ${clause} WHERE id = ?`,
+                    [...params, req.params.id], conn as any
+                );
+            });
+        } else {
+            await execute(`UPDATE profiles SET ${clause} WHERE id = ?`, [...params, req.params.id]);
+        }
         const data = await queryOne(
             `SELECT ${SAFE_USER_COLUMNS} FROM profiles WHERE id = ?`, [req.params.id]
         );

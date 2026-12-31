@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
+import { isDemoPackageTitle } from '../../../services/packages';
 import { Calendar, MapPin, Users, Eye, XCircle, Download } from 'lucide-react';
 import api from '../../../services/api';
 import { useAuth } from '../../auth/context/AuthContext';
@@ -12,11 +13,12 @@ interface Booking {
     total_amount: number;
     status: string;
     created_at: string;
+    booking_type?: string;
     packages: {
         title: string;
         location: string;
         image_url?: string;
-    };
+    } | null;
 }
 
 const MyBookings = () => {
@@ -24,6 +26,7 @@ const MyBookings = () => {
     const { user } = useAuth();
     const [bookings, setBookings] = useState<Booking[]>([]);
     const [loading, setLoading] = useState(true);
+    const [fetchError, setFetchError] = useState('');
     const [filter, setFilter] = useState('all');
 
     useEffect(() => {
@@ -35,14 +38,39 @@ const MyBookings = () => {
     }, [user, navigate]);
 
     const fetchBookings = async () => {
+        setFetchError('');
         try {
             const response = await api.get('/bookings');
-            setBookings(response.data);
+            setBookings(Array.isArray(response.data) ? response.data : []);
         } catch (error) {
             console.error('Failed to fetch bookings:', error);
+            setFetchError('We could not load your bookings. Please check your connection and try again.');
         } finally {
             setLoading(false);
         }
+    };
+
+    const handleDownloadReceipt = (booking: Booking) => {
+        const lines = [
+            'Dream Voyager receipt',
+            `Booking reference: ${booking.booking_reference}`,
+            `Package: ${booking.packages?.title || booking.booking_type || 'Custom booking'}`,
+            booking.packages?.location ? `Location: ${booking.packages.location}` : '',
+            `Travel date: ${booking.travel_date ? new Date(booking.travel_date).toLocaleDateString() : 'To be confirmed'}`,
+            `Travelers: ${booking.passengers}`,
+            `Status: ${booking.status}`,
+            `Total paid: NGN ${Number(booking.total_amount || 0).toLocaleString('en-NG')}`,
+            `Booked on: ${booking.created_at ? new Date(booking.created_at).toLocaleDateString() : ''}`,
+        ].filter(Boolean);
+        const blob = new Blob([lines.join('\n') + '\n'], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `dream-voyager-receipt-${booking.booking_reference || booking.id}.txt`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
     };
 
     const handleCancelBooking = async (id: string) => {
@@ -103,6 +131,8 @@ const MyBookings = () => {
                     {['all', 'pending', 'paid', 'confirmed', 'cancelled'].map(status => (
                         <button
                             key={status}
+                            type="button"
+                            aria-pressed={filter === status}
                             onClick={() => setFilter(status)}
                             className={`px-4 py-2 rounded-lg font-medium transition-colors whitespace-nowrap ${filter === status
                                 ? 'bg-blue-600 text-white'
@@ -115,7 +145,19 @@ const MyBookings = () => {
                 </div>
 
                 {/* Bookings List */}
-                {filteredBookings.length === 0 ? (
+                {fetchError ? (
+                    <div role="alert" className="bg-white rounded-2xl shadow-lg p-12 text-center">
+                        <h3 className="text-xl font-semibold text-slate-800 mb-2">Could not load bookings</h3>
+                        <p className="text-slate-600 mb-6">{fetchError}</p>
+                        <button
+                            type="button"
+                            onClick={() => { setLoading(true); fetchBookings(); }}
+                            className="bg-blue-600 text-white px-6 py-3 rounded-lg font-semibold hover:bg-blue-700 transition-colors"
+                        >
+                            Try again
+                        </button>
+                    </div>
+                ) : filteredBookings.length === 0 ? (
                     <div className="bg-white rounded-2xl shadow-lg p-12 text-center">
                         <div className="w-24 h-24 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-4">
                             <Calendar className="text-slate-400" size={48} />
@@ -141,10 +183,10 @@ const MyBookings = () => {
                                 <div className="flex flex-col md:flex-row">
                                     {/* Image */}
                                     <div className="md:w-64 h-48 md:h-auto bg-gradient-to-br from-blue-100 to-cyan-100 flex items-center justify-center">
-                                        {booking.packages.image_url ? (
+                                        {booking.packages?.image_url ? (
                                             <img loading="lazy" decoding="async"
                                                 src={booking.packages.image_url}
-                                                alt={booking.packages.title}
+                                                alt={booking.packages.title || 'Booking'}
                                                 className="w-full h-full object-cover"
                                             />
                                         ) : (
@@ -153,16 +195,18 @@ const MyBookings = () => {
                                     </div>
 
                                     {/* Details */}
-                                    <div className="flex-1 p-6">
-                                        <div className="flex items-start justify-between mb-4">
-                                            <div>
-                                                <h3 className="text-2xl font-bold text-slate-800 mb-1">
-                                                    {booking.packages.title}
+                                    <div className="flex-1 min-w-0 p-6">
+                                        <div className="flex flex-wrap items-start justify-between gap-2 mb-4">
+                                            <div className="min-w-0">
+                                                <h3 className="text-2xl font-bold text-slate-800 mb-1 break-words">
+                                                    {booking.packages?.title || (booking.booking_type ? `${booking.booking_type} booking` : 'Custom booking')}
                                                 </h3>
-                                                <p className="text-slate-600 flex items-center gap-1">
-                                                    <MapPin size={16} />
-                                                    {booking.packages.location}
-                                                </p>
+                                                {booking.packages?.location && (
+                                                    <p className="text-slate-600 flex items-center gap-1">
+                                                        <MapPin size={16} />
+                                                        {booking.packages.location}
+                                                    </p>
+                                                )}
                                             </div>
                                             <span className={`px-3 py-1 rounded-full text-xs font-bold ${getStatusColor(booking.status)}`}>
                                                 {booking.status}
@@ -189,20 +233,27 @@ const MyBookings = () => {
                                             </div>
                                             <div>
                                                 <p className="text-xs text-slate-500">Total Amount</p>
-                                                <p className="font-bold text-blue-600">₦{booking.total_amount.toLocaleString()}</p>
+                                                <p className="font-bold text-blue-600">₦{Number(booking.total_amount || 0).toLocaleString()}</p>
                                             </div>
                                         </div>
 
-                                        <div className="flex gap-2">
+                                        <div className="flex flex-wrap gap-2">
                                             <button
-                                                onClick={() => navigate(`/booking/${booking.id}`)}
+                                                type="button"
+                                                onClick={() => navigate(`/booking/confirm/${booking.id}`)}
                                                 className="flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition-colors"
                                             >
                                                 <Eye size={16} />
                                                 View Details
                                             </button>
 
-                                            {booking.status === 'PENDING' && (
+                                            {booking.status === 'PENDING' && isDemoPackageTitle(booking.packages?.title) && (
+                                                <span className="flex items-center gap-2 px-4 py-2 bg-slate-100 text-slate-700 rounded-lg text-sm">
+                                                    DEMO, not for sale. <Link to="/support" className="underline font-semibold">Contact support for a quote</Link>
+                                                </span>
+                                            )}
+
+                                            {booking.status === 'PENDING' && !isDemoPackageTitle(booking.packages?.title) && (
                                                 <button
                                                     onClick={() => navigate(`/payment/${booking.id}`)}
                                                     className="flex items-center gap-2 px-4 py-2 bg-green-50 text-green-600 rounded-lg hover:bg-green-100 transition-colors"
@@ -223,6 +274,8 @@ const MyBookings = () => {
 
                                             {booking.status === 'PAID' && (
                                                 <button
+                                                    type="button"
+                                                    onClick={() => handleDownloadReceipt(booking)}
                                                     className="flex items-center gap-2 px-4 py-2 bg-slate-50 text-slate-600 rounded-lg hover:bg-slate-100 transition-colors"
                                                 >
                                                     <Download size={16} />

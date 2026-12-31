@@ -5,7 +5,6 @@ import { GraduationCap, Globe, BookOpen, FileText, ArrowRight, CheckCircle2, Clo
 interface University {
     name: string;
     location: string;
-    ranking: string;
     logo: string;
 }
 
@@ -32,16 +31,16 @@ const studyDestinations: { [key: string]: StudyDestination } = {
         flag: '🇬🇧',
         description: 'World-class education with prestigious universities and diverse culture',
         universities: [
-            { name: 'University of Oxford', location: 'Oxford', ranking: '#1 UK', logo: 'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&q=80&w=100' },
-            { name: 'University of Cambridge', location: 'Cambridge', ranking: '#2 UK', logo: 'https://images.unsplash.com/photo-1564981797816-1043664bf78d?auto=format&fit=crop&q=80&w=100' },
-            { name: 'Imperial College London', location: 'London', ranking: '#3 UK', logo: 'https://images.unsplash.com/photo-1607237138185-eedd9c632b0b?auto=format&fit=crop&q=80&w=100' },
-            { name: 'University College London', location: 'London', ranking: '#4 UK', logo: 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&q=80&w=100' },
+            { name: 'University of Oxford', location: 'Oxford', logo: 'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&q=80&w=100' },
+            { name: 'University of Cambridge', location: 'Cambridge', logo: 'https://images.unsplash.com/photo-1564981797816-1043664bf78d?auto=format&fit=crop&q=80&w=100' },
+            { name: 'Imperial College London', location: 'London', logo: 'https://images.unsplash.com/photo-1607237138185-eedd9c632b0b?auto=format&fit=crop&q=80&w=100' },
+            { name: 'University College London', location: 'London', logo: 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&q=80&w=100' },
         ],
         popularCourses: [
-            { name: 'MSc Computer Science', duration: '1 year', intake: 'Sep 2024' },
-            { name: 'MBA', duration: '1-2 years', intake: 'Sep 2024' },
-            { name: 'MSc Data Science', duration: '1 year', intake: 'Sep 2024' },
-            { name: 'LLM Law', duration: '1 year', intake: 'Sep 2024' },
+            { name: 'MSc Computer Science', duration: '1 year', intake: 'Confirm current intake' },
+            { name: 'MBA', duration: '1-2 years', intake: 'Confirm current intake' },
+            { name: 'MSc Data Science', duration: '1 year', intake: 'Confirm current intake' },
+            { name: 'LLM Law', duration: '1 year', intake: 'Confirm current intake' },
         ],
         visaFee: '₦520,000',
         processingTime: '3-4 weeks',
@@ -61,16 +60,16 @@ const studyDestinations: { [key: string]: StudyDestination } = {
         flag: '🇺🇸',
         description: 'Innovative education system with cutting-edge research opportunities',
         universities: [
-            { name: 'Harvard University', location: 'Massachusetts', ranking: '#1 USA', logo: 'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&q=80&w=100' },
-            { name: 'Stanford University', location: 'California', ranking: '#2 USA', logo: 'https://images.unsplash.com/photo-1564981797816-1043664bf78d?auto=format&fit=crop&q=80&w=100' },
-            { name: 'MIT', location: 'Massachusetts', ranking: '#3 USA', logo: 'https://images.unsplash.com/photo-1607237138185-eedd9c632b0b?auto=format&fit=crop&q=80&w=100' },
-            { name: 'Yale University', location: 'Connecticut', ranking: '#4 USA', logo: 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&q=80&w=100' },
+            { name: 'Harvard University', location: 'Massachusetts', logo: 'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&q=80&w=100' },
+            { name: 'Stanford University', location: 'California', logo: 'https://images.unsplash.com/photo-1564981797816-1043664bf78d?auto=format&fit=crop&q=80&w=100' },
+            { name: 'MIT', location: 'Massachusetts', logo: 'https://images.unsplash.com/photo-1607237138185-eedd9c632b0b?auto=format&fit=crop&q=80&w=100' },
+            { name: 'Yale University', location: 'Connecticut', logo: 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&q=80&w=100' },
         ],
         popularCourses: [
-            { name: 'MS Computer Science', duration: '2 years', intake: 'Fall 2024' },
-            { name: 'MBA', duration: '2 years', intake: 'Fall 2024' },
-            { name: 'MS Engineering', duration: '2 years', intake: 'Fall 2024' },
-            { name: 'MS Data Analytics', duration: '1.5 years', intake: 'Fall 2024' },
+            { name: 'MS Computer Science', duration: '2 years', intake: 'Confirm current intake' },
+            { name: 'MBA', duration: '2 years', intake: 'Confirm current intake' },
+            { name: 'MS Engineering', duration: '2 years', intake: 'Confirm current intake' },
+            { name: 'MS Data Analytics', duration: '1.5 years', intake: 'Confirm current intake' },
         ],
         visaFee: '₦285,000',
         processingTime: '2-3 weeks',
@@ -90,16 +89,16 @@ const studyDestinations: { [key: string]: StudyDestination } = {
         flag: '🇨🇦',
         description: 'High-quality education with post-study work opportunities',
         universities: [
-            { name: 'University of Toronto', location: 'Toronto', ranking: '#1 Canada', logo: 'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&q=80&w=100' },
-            { name: 'McGill University', location: 'Montreal', ranking: '#2 Canada', logo: 'https://images.unsplash.com/photo-1564981797816-1043664bf78d?auto=format&fit=crop&q=80&w=100' },
-            { name: 'UBC', location: 'Vancouver', ranking: '#3 Canada', logo: 'https://images.unsplash.com/photo-1607237138185-eedd9c632b0b?auto=format&fit=crop&q=80&w=100' },
-            { name: 'University of Waterloo', location: 'Waterloo', ranking: '#4 Canada', logo: 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&q=80&w=100' },
+            { name: 'University of Toronto', location: 'Toronto', logo: 'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&q=80&w=100' },
+            { name: 'McGill University', location: 'Montreal', logo: 'https://images.unsplash.com/photo-1564981797816-1043664bf78d?auto=format&fit=crop&q=80&w=100' },
+            { name: 'UBC', location: 'Vancouver', logo: 'https://images.unsplash.com/photo-1607237138185-eedd9c632b0b?auto=format&fit=crop&q=80&w=100' },
+            { name: 'University of Waterloo', location: 'Waterloo', logo: 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&q=80&w=100' },
         ],
         popularCourses: [
-            { name: 'MSc Computer Science', duration: '2 years', intake: 'Sep 2024' },
-            { name: 'MBA', duration: '2 years', intake: 'Sep 2024' },
-            { name: 'MEng Engineering', duration: '1.5 years', intake: 'Sep 2024' },
-            { name: 'MSc Business Analytics', duration: '1 year', intake: 'Sep 2024' },
+            { name: 'MSc Computer Science', duration: '2 years', intake: 'Confirm current intake' },
+            { name: 'MBA', duration: '2 years', intake: 'Confirm current intake' },
+            { name: 'MEng Engineering', duration: '1.5 years', intake: 'Confirm current intake' },
+            { name: 'MSc Business Analytics', duration: '1 year', intake: 'Confirm current intake' },
         ],
         visaFee: '₦225,000',
         processingTime: '4-6 weeks',
@@ -119,16 +118,16 @@ const studyDestinations: { [key: string]: StudyDestination } = {
         flag: '🇦🇺',
         description: 'World-renowned universities with excellent student support',
         universities: [
-            { name: 'University of Melbourne', location: 'Melbourne', ranking: '#1 Australia', logo: 'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&q=80&w=100' },
-            { name: 'Australian National University', location: 'Canberra', ranking: '#2 Australia', logo: 'https://images.unsplash.com/photo-1564981797816-1043664bf78d?auto=format&fit=crop&q=80&w=100' },
-            { name: 'University of Sydney', location: 'Sydney', ranking: '#3 Australia', logo: 'https://images.unsplash.com/photo-1607237138185-eedd9c632b0b?auto=format&fit=crop&q=80&w=100' },
-            { name: 'UNSW Sydney', location: 'Sydney', ranking: '#4 Australia', logo: 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&q=80&w=100' },
+            { name: 'University of Melbourne', location: 'Melbourne', logo: 'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&q=80&w=100' },
+            { name: 'Australian National University', location: 'Canberra', logo: 'https://images.unsplash.com/photo-1564981797816-1043664bf78d?auto=format&fit=crop&q=80&w=100' },
+            { name: 'University of Sydney', location: 'Sydney', logo: 'https://images.unsplash.com/photo-1607237138185-eedd9c632b0b?auto=format&fit=crop&q=80&w=100' },
+            { name: 'UNSW Sydney', location: 'Sydney', logo: 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&q=80&w=100' },
         ],
         popularCourses: [
-            { name: 'Master of IT', duration: '2 years', intake: 'Feb/Jul 2024' },
-            { name: 'MBA', duration: '1.5-2 years', intake: 'Feb/Jul 2024' },
-            { name: 'Master of Engineering', duration: '2 years', intake: 'Feb/Jul 2024' },
-            { name: 'Master of Data Science', duration: '2 years', intake: 'Feb/Jul 2024' },
+            { name: 'Master of IT', duration: '2 years', intake: 'Confirm current intake' },
+            { name: 'MBA', duration: '1.5-2 years', intake: 'Confirm current intake' },
+            { name: 'Master of Engineering', duration: '2 years', intake: 'Confirm current intake' },
+            { name: 'Master of Data Science', duration: '2 years', intake: 'Confirm current intake' },
         ],
         visaFee: '₦395,000',
         processingTime: '4-8 weeks',
@@ -181,7 +180,7 @@ const StudyVisa = () => {
                             Your Gateway to Global Education
                         </h1>
                         <p className="text-lg text-slate-300 mb-8">
-                            Explore top universities, courses, and visa requirements for your dream destination
+                            Explore example universities, courses, and visa requirements for your chosen destination
                         </p>
                     </div>
                 </div>
@@ -191,7 +190,12 @@ const StudyVisa = () => {
             <div className="container mx-auto px-4 py-16">
                 <div className="max-w-6xl mx-auto">
                     <h2 className="font-heading text-3xl font-bold text-center mb-4">Choose Your Study Destination</h2>
-                    <p className="text-center text-slate-600 mb-12">Select a country to explore universities and courses</p>
+                    <p className="text-center text-slate-600 mb-4">Select a country to explore example universities and courses</p>
+                    <p className="text-center text-sm text-slate-500 max-w-3xl mx-auto mb-12">
+                        Fees and processing times shown are indicative examples only. University and embassy fees,
+                        requirements, intakes and processing times change, so our team confirms the current figures
+                        before you pay. Listing a university here does not mean a partnership or an offer of admission.
+                    </p>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-16">
                         {Object.entries(studyDestinations).map(([key, destination]) => (
@@ -243,17 +247,17 @@ const StudyVisa = () => {
                             <div className="bg-white rounded-3xl shadow-2xl border border-slate-100 p-8">
                                 <h3 className="font-heading text-2xl font-bold mb-6 flex items-center gap-2">
                                     <Building2 size={24} className="text-[#F49129]" />
-                                    Top Universities
+                                    Example Universities to Discuss
                                 </h3>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                     {selectedDestination.universities.map((uni, idx) => (
                                         <div key={idx} className="flex items-center gap-4 p-4 bg-slate-50 rounded-xl border border-slate-100 hover:border-[#F49129] transition-colors">
-                                            <img loading="lazy" decoding="async" src={uni.logo} alt={uni.name} className="w-16 h-16 rounded-xl object-cover" />
+                                            <img loading="lazy" decoding="async" src={uni.logo} alt={`Illustrative campus photo, not the ${uni.name} logo`} className="w-16 h-16 rounded-xl object-cover" />
                                             <div className="flex-1">
                                                 <h4 className="font-bold text-lg">{uni.name}</h4>
                                                 <p className="text-sm text-slate-600">{uni.location}</p>
                                                 <span className="inline-block mt-1 text-xs bg-[#F49129] text-white px-2 py-1 rounded-full">
-                                                    {uni.ranking}
+                                                    Example option
                                                 </span>
                                             </div>
                                         </div>
@@ -333,7 +337,7 @@ const StudyVisa = () => {
                     <div className="text-center mb-12">
                         <h2 className="font-heading text-3xl md:text-4xl font-bold mb-4">Our Study Abroad Services</h2>
                         <p className="text-slate-600 max-w-2xl mx-auto">
-                            Complete support from university selection to visa approval
+                            Support through university selection and visa application steps. Admission and visa decisions rest with the university and the authorities.
                         </p>
                     </div>
 
@@ -343,7 +347,7 @@ const StudyVisa = () => {
                                 <Globe size={28} className="text-white" />
                             </div>
                             <h3 className="font-heading text-lg font-bold mb-2">University Selection</h3>
-                            <p className="text-sm text-slate-600">Expert guidance on choosing the right university</p>
+                            <p className="text-sm text-slate-600">Guidance on choosing universities to apply to</p>
                         </div>
 
                         <div className="bg-white p-6 rounded-2xl shadow-lg border border-slate-100 text-center">
@@ -351,7 +355,7 @@ const StudyVisa = () => {
                                 <FileText size={28} className="text-white" />
                             </div>
                             <h3 className="font-heading text-lg font-bold mb-2">Application Support</h3>
-                            <p className="text-sm text-slate-600">Complete assistance with applications</p>
+                            <p className="text-sm text-slate-600">Help preparing your applications</p>
                         </div>
 
                         <div className="bg-white p-6 rounded-2xl shadow-lg border border-slate-100 text-center">
@@ -359,7 +363,7 @@ const StudyVisa = () => {
                                 <CheckCircle2 size={28} className="text-white" />
                             </div>
                             <h3 className="font-heading text-lg font-bold mb-2">Visa Processing</h3>
-                            <p className="text-sm text-slate-600">End-to-end visa application help</p>
+                            <p className="text-sm text-slate-600">Visa application steps explained and documents checked</p>
                         </div>
 
                         <div className="bg-white p-6 rounded-2xl shadow-lg border border-slate-100 text-center">

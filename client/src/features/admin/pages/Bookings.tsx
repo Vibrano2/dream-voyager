@@ -1,10 +1,11 @@
-import { useState, useEffect } from 'react';
-import { Eye, Trash2 } from 'lucide-react';
+import { Fragment, useState, useEffect } from 'react';
+import { Eye } from 'lucide-react';
 import api from '../../../services/api';
 
 const AdminBookings = () => {
     const [bookings, setBookings] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
+    const [expandedId, setExpandedId] = useState<string | null>(null);
 
     useEffect(() => {
         fetchBookings();
@@ -50,7 +51,8 @@ const AdminBookings = () => {
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                         {bookings.map((booking) => (
-                            <tr key={booking.id} className="hover:bg-slate-50 transition-colors">
+                            <Fragment key={booking.id}>
+                            <tr className="hover:bg-slate-50 transition-colors">
                                 <td className="px-6 py-4 font-medium text-slate-900">{booking.booking_reference}</td>
                                 <td className="px-6 py-4 text-slate-600">
                                     <div className="font-medium text-slate-900">{booking.profiles?.full_name || 'Unknown'}</div>
@@ -85,15 +87,40 @@ const AdminBookings = () => {
                                 <td className="px-6 py-4 text-slate-500 text-sm">{new Date(booking.created_at).toLocaleDateString()}</td>
                                 <td className="px-6 py-4 text-right">
                                     <div className="flex items-center justify-end gap-2">
-                                        <button className="p-2 text-slate-400 hover:text-brand-skyblue hover:bg-brand-pale-aqua rounded-lg transition-colors" title="View Details">
+                                        <button
+                                            type="button"
+                                            onClick={() => setExpandedId(expandedId === booking.id ? null : booking.id)}
+                                            aria-expanded={expandedId === booking.id}
+                                            aria-label={`View details for booking ${booking.booking_reference || booking.id}`}
+                                            className="p-2 text-slate-400 hover:text-brand-skyblue hover:bg-brand-pale-aqua rounded-lg transition-colors"
+                                            title="View Details"
+                                        >
                                             <Eye size={18} />
-                                        </button>
-                                        <button className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors" title="Delete">
-                                            <Trash2 size={18} />
                                         </button>
                                     </div>
                                 </td>
                             </tr>
+                            {expandedId === booking.id && (
+                                <tr className="bg-slate-50">
+                                    <td colSpan={7} className="px-6 py-4 text-sm text-slate-600">
+                                        <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                                            <div><dt className="text-xs text-slate-500">Reference</dt><dd className="font-medium text-slate-800 break-all">{booking.booking_reference || booking.id}</dd></div>
+                                            <div><dt className="text-xs text-slate-500">Customer</dt><dd className="font-medium text-slate-800 break-words">{booking.profiles?.full_name || 'Unknown'}{booking.profiles?.email ? ` (${booking.profiles.email})` : ''}</dd></div>
+                                            <div><dt className="text-xs text-slate-500">Package / type</dt><dd className="font-medium text-slate-800">{booking.packages?.title || booking.booking_type || 'Custom booking'}</dd></div>
+                                            <div><dt className="text-xs text-slate-500">Travel date</dt><dd className="font-medium text-slate-800">{booking.travel_date ? new Date(booking.travel_date).toLocaleDateString() : 'To be confirmed'}</dd></div>
+                                            <div><dt className="text-xs text-slate-500">Passengers</dt><dd className="font-medium text-slate-800">{booking.passengers ?? 'Not set'}</dd></div>
+                                            <div><dt className="text-xs text-slate-500">Amount / status</dt><dd className="font-medium text-slate-800">₦{Number(booking.total_amount || 0).toLocaleString()} / {booking.status}</dd></div>
+                                            {(booking.contact_email || booking.contact_phone) && (
+                                                <div><dt className="text-xs text-slate-500">Contact</dt><dd className="font-medium text-slate-800 break-all">{[booking.contact_email, booking.contact_phone].filter(Boolean).join(' / ')}</dd></div>
+                                            )}
+                                            {booking.special_requests && (
+                                                <div className="sm:col-span-2"><dt className="text-xs text-slate-500">Special requests</dt><dd className="font-medium text-slate-800 break-words">{booking.special_requests}</dd></div>
+                                            )}
+                                        </dl>
+                                    </td>
+                                </tr>
+                            )}
+                            </Fragment>
                         ))}
                     </tbody>
                 </table>

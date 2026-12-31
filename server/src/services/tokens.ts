@@ -13,14 +13,21 @@ export const RESET_TOKEN_TTL_MS = 60 * 60 * 1000; // password reset: 1h
 const base64url = (input: Buffer | string): string =>
     Buffer.from(input).toString('base64url');
 
+// JWT_SECRET is required and must be at least 32 characters, in every
+// environment except tests. There is no hardcoded fallback secret:
+// a known fallback would let anyone forge access tokens. index.ts
+// also refuses to boot without a valid secret.
 export const jwtSecret = (): string => {
     const secret = process.env.JWT_SECRET;
-    if (secret) return secret;
-    if (process.env.NODE_ENV === 'production') {
-        // Fail closed: index.ts also refuses to boot without JWT_SECRET.
-        throw new Error('JWT_SECRET is not configured');
+    if (process.env.NODE_ENV === 'test') {
+        return secret && secret.length >= 32
+            ? secret
+            : 'test-only-secret-at-least-32-characters-long';
     }
-    return 'dev-only-insecure-secret-change-me';
+    if (!secret || secret.length < 32) {
+        throw new Error('JWT_SECRET must be configured and at least 32 characters');
+    }
+    return secret;
 };
 
 export interface AccessTokenPayload {

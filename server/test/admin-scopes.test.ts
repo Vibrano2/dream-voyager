@@ -58,8 +58,9 @@ test('hasScope: super passes all, others exact, none denied', () => {
     assert.equal(hasAnyScope(['analytics'], ['analytics', 'finance']), true);
 });
 
-test('effectiveScopes: legacy admin without rows is super, customer none', () => {
-    assert.deepEqual(effectiveScopes('admin', []), ['super']);
+test('effectiveScopes: fail closed, admin without rows has no scopes', () => {
+    assert.deepEqual(effectiveScopes('admin', []), []);
+    assert.deepEqual(effectiveScopes('admin', ['bogus']), []);
     assert.deepEqual(effectiveScopes('admin', ['support', 'bogus']), ['support']);
     assert.deepEqual(effectiveScopes('customer', ['super']), []);
 });

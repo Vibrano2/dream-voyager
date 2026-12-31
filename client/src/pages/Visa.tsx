@@ -154,7 +154,12 @@ const Visa = () => {
             <div className="container mx-auto px-4 py-16">
                 <div className="max-w-5xl mx-auto">
                     <h2 className="font-heading text-3xl font-bold text-center mb-4">Select Your Destination</h2>
-                    <p className="text-center text-slate-600 mb-12">Choose the country you want to apply for a visa</p>
+                    <p className="text-center text-slate-600 mb-4">Choose the country you want to apply for a visa</p>
+                    <p className="text-center text-sm text-slate-500 max-w-3xl mx-auto mb-12">
+                        Fees and processing times shown are indicative examples only. Embassy fees, requirements and
+                        processing times change, so our team confirms the current fee and timeline before you pay.
+                        The embassy or consulate decides every application, and approval cannot be guaranteed.
+                    </p>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-16">
                         {Object.entries(visaData).map(([key, visa]) => (
@@ -255,7 +260,9 @@ const Visa = () => {
                                                 <li>• All documents must be original or certified copies</li>
                                                 <li>• Bank statements should show sufficient funds for your trip</li>
                                                 <li>• Processing time may vary based on embassy workload</li>
-                                                <li>• We provide full assistance with document preparation and submission</li>
+                                                <li>• We help with document preparation and submission steps</li>
+                                                <li>• Fees and processing times are indicative, confirm the current fee and timeline with our team before payment</li>
+                                                <li>• Approval is decided by the embassy or consulate and cannot be guaranteed</li>
                                             </ul>
                                         </div>
                                     </div>
@@ -293,7 +300,7 @@ const Visa = () => {
                     <div className="text-center mb-12">
                         <h2 className="font-heading text-3xl md:text-4xl font-bold mb-4">Why Choose Our Visa Services?</h2>
                         <p className="text-slate-600 max-w-2xl mx-auto">
-                            We make the visa application process simple and stress-free
+                            We explain the steps clearly and check your documents before submission
                         </p>
                     </div>
 
@@ -302,8 +309,8 @@ const Visa = () => {
                             <div className="w-14 h-14 bg-gradient-to-br from-[#38BDF8] to-[#0EA5E9] rounded-xl flex items-center justify-center mx-auto mb-4">
                                 <CheckCircle2 size={28} className="text-white" />
                             </div>
-                            <h3 className="font-heading text-lg font-bold mb-2">High Success Rate</h3>
-                            <p className="text-sm text-slate-600">95% approval rate</p>
+                            <h3 className="font-heading text-lg font-bold mb-2">Careful Document Checks</h3>
+                            <p className="text-sm text-slate-600">We review your documents before submission. Approval is decided by the embassy.</p>
                         </div>
 
                         <div className="bg-white p-6 rounded-2xl shadow-lg border border-slate-100 text-center">
@@ -311,23 +318,23 @@ const Visa = () => {
                                 <FileText size={28} className="text-white" />
                             </div>
                             <h3 className="font-heading text-lg font-bold mb-2">Document Review</h3>
-                            <p className="text-sm text-slate-600">Expert verification</p>
+                            <p className="text-sm text-slate-600">Document checklist review</p>
                         </div>
 
                         <div className="bg-white p-6 rounded-2xl shadow-lg border border-slate-100 text-center">
                             <div className="w-14 h-14 bg-gradient-to-br from-green-500 to-green-600 rounded-xl flex items-center justify-center mx-auto mb-4">
                                 <Clock size={28} className="text-white" />
                             </div>
-                            <h3 className="font-heading text-lg font-bold mb-2">Fast Processing</h3>
-                            <p className="text-sm text-slate-600">Quick turnaround</p>
+                            <h3 className="font-heading text-lg font-bold mb-2">Processing Guidance</h3>
+                            <p className="text-sm text-slate-600">Timelines vary by embassy and are confirmed for your case</p>
                         </div>
 
                         <div className="bg-white p-6 rounded-2xl shadow-lg border border-slate-100 text-center">
                             <div className="w-14 h-14 bg-gradient-to-br from-purple-500 to-purple-600 rounded-xl flex items-center justify-center mx-auto mb-4">
                                 <Globe size={28} className="text-white" />
                             </div>
-                            <h3 className="font-heading text-lg font-bold mb-2">Global Coverage</h3>
-                            <p className="text-sm text-slate-600">100+ countries</p>
+                            <h3 className="font-heading text-lg font-bold mb-2">Selected Destinations</h3>
+                            <p className="text-sm text-slate-600">Ask us about your destination country</p>
                         </div>
                     </div>
                 </div>

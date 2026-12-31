@@ -4,8 +4,9 @@ import { hashToken } from './tokens.js';
 // Newsletter unsubscribe tokens (checklist 22). The subscriber gets a
 // random token in the List-Unsubscribe URL; only its SHA-256 hash is
 // stored (unsubscribe_token_hash), so a DB leak cannot unsubscribe (or
-// enumerate) anyone. Re-subscribing rotates the token and clears
-// unsubscribed_at (re-opt-in).
+// enumerate) anyone. The public signup form never clears
+// unsubscribed_at or rotates the token for an existing row (anyone can
+// submit anyone's email); re-opt-in needs a confirmed email flow.
 
 export const generateUnsubscribeToken = (): string =>
     crypto.randomBytes(32).toString('base64url');
